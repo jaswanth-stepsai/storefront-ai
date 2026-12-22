@@ -1,0 +1,50 @@
+# Two servers plus the database: web (Next.js) and backend (one tenant-aware Medusa backend for every store).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: storefront_ai }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d storefront_ai"], interval: 3s, retries: 30 }
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/storefront_ai?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-change-me-jwt}
+      COOKIE_SECRET: ${COOKIE_SECRET:-change-me-cookie}
+      ACCOUNT_JWT_SECRET: ${ACCOUNT_JWT_SECRET:-change-me-account}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:9000}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FILE_URL: ${S3_FILE_URL:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      RAZORPAY_API_BASE: ${RAZORPAY_API_BASE:-}
+      DELHIVERY_API_BASE: ${DELHIVERY_API_BASE:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SENDGRID_FROM: ${SENDGRID_FROM:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://opencode.ai/inference/go/openai/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-v4.1-flash}
+      LLM_HEADERS: ${LLM_HEADERS:-{}}
+      LLM_SESSION_HEADER: ${LLM_SESSION_HEADER:-x-opencode-session}
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["9000:9000"]
+    healthcheck: { test: ["CMD", "curl", "-fs", "http://localhost:9000/health"], interval: 5s, retries: 40, start_period: 20s }
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args: { NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:-http://localhost:9000}" }
+    environment:
+      NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:9000}
+      API_URL: http://backend:9000
+    depends_on: { backend: { condition: service_healthy } }
+    ports: ["3000:3000"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

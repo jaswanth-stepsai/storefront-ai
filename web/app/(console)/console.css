@@ -1,0 +1,4 @@
+/* The whole console uses Medusa's own styles, so its screens and ours look the same. */
+@import "../../admin/index.css";
+
+html, body { height: 100%; }
