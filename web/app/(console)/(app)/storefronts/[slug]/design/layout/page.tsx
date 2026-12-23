@@ -7,7 +7,7 @@ import Preview from "@/components/console/Preview";
 import type { Catalog } from "@/components/console/builder/fields";
 import type { SavedLayout } from "@/components/console/builder/MyLayouts";
 import { PAGE_OF, SELECTOR, outlineOf } from "@/components/console/builder/outline";
-import { Segmented, cx } from "@/components/console/builder/ui";
+import { Resizer, Segmented, cx, useWidth } from "@/components/console/builder/ui";
 import { api, useApi, type StorefrontRow } from "@/lib/api";
 import type { Spec } from "@/lib/spec";
 
@@ -31,6 +31,7 @@ export default function MakeLayout({ params }: { params: Promise<{ slug: string 
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [view, setView] = useState("chat");
+  const panel = useWidth("sf-layout", 360, 280, 560);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [lines, busy]);
   const unsaved = lines.some((l) => l.version) && busy !== "save";
@@ -96,7 +97,7 @@ export default function MakeLayout({ params }: { params: Promise<{ slug: string 
       </header>
       {err && <Text className="border-b border-ui-border-base px-4 py-2 text-ui-fg-error" role="alert">{err}</Text>}
       <div className="flex min-h-0 flex-1">
-        <section aria-label="Describe the layout" className={cx("flex min-h-0 w-full shrink-0 flex-col border-r border-ui-border-base lg:w-[380px]", view !== "chat" && "max-lg:hidden")}>
+        <section aria-label="Describe the layout" className={cx("flex min-h-0 shrink-0 flex-col max-lg:!w-full", view !== "chat" && "max-lg:hidden")} style={{ width: panel.width }}>
           <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
             <p className="text-sm text-ui-fg-subtle">{mine ? "What should be different?" : "Where should things sit, how big, in what order?"} Your site stays as it is until you save.</p>
             {!lines.length && !mine && <div className="flex flex-col items-start gap-1.5">{IDEAS.map((i) => <button key={i} type="button" onClick={() => send(i)} className="rounded-md bg-ui-bg-subtle px-3 py-2 text-left text-[13px] hover:bg-ui-bg-subtle-hover">{i}</button>)}</div>}
@@ -115,6 +116,7 @@ export default function MakeLayout({ params }: { params: Promise<{ slug: string 
             <Button type="submit" size="small" variant="secondary" disabled={!text.trim() || !!busy}>Send</Button>
           </form>
         </section>
+        <div className="contents max-lg:hidden"><Resizer panel={panel} side="left" label="Resize conversation" /></div>
         <div className={cx("relative flex min-h-0 min-w-0 flex-1", view !== "preview" && "max-lg:hidden")}>
           <Preview src={src} editing rev={0} selected={selector} onPick={() => {}} />
           {busy === "make" && <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-pulse bg-ui-bg-interactive" aria-hidden="true" />}

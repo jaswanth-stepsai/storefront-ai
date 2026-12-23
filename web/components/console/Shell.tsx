@@ -18,7 +18,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const nav = childNav(path);
   // a store opens Medusa's Admin, which brings its own menu (see /admin)
   const inStore = /^\/stores\/(?!new(\/|$))[^/]+/.test(path);
-  const design = /^\/storefronts\/[^/]+\/design$/.test(path);
+  const design = /^\/storefronts\/[^/]+\/design(\/layout)?$/.test(path);
   // Inside a store or storefront the main menu folds to icons. Both menus can be folded and reopened.
   const [rail, setRail] = useState<boolean | null>(null);
   const [child, setChild] = useState<boolean | null>(null);
@@ -45,7 +45,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // Medusa's Admin uses the whole width
   const bare = inStore;
 
-  // the builder is a full screen of its own, with its own way back
+  // the builder and the page where layouts are made fill the screen: no menus are drawn, and each has its own way back
   if (design) return <Ctx.Provider value={account}>{children}<Toaster /></Ctx.Provider>;
 
   return (
