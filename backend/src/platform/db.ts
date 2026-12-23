@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS storefront_media (
 ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS draft jsonb;
 ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS preview_key text NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
 ALTER TABLE storefront_versions ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'auto';
+ALTER TABLE storefront_media ALTER COLUMN bytes DROP NOT NULL;
+ALTER TABLE storefront_media ADD COLUMN IF NOT EXISTS file_key text;
+ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS rev integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS storefront_versions_by_storefront ON storefront_versions (storefront_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS chat_messages (
   id text PRIMARY KEY, storefront_id text NOT NULL REFERENCES storefronts(id) ON DELETE CASCADE,
   role text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

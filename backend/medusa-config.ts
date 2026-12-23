@@ -1,9 +1,11 @@
 import { loadEnv, defineConfig } from "@medusajs/framework/utils";
 import "./src/tenancy/pg-hook"; // must load before any database connection is made
+import { checkSecrets } from "./src/platform/secrets";
 import "./src/tenancy/http-hook"; // puts each request in its store's context before Medusa sees it
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd());
 const env = process.env;
+checkSecrets(env);
 
 // One set of Medusa modules serves every store. At boot (and for migrations) the template schema is used;
 // during requests the tenancy hook points each connection at the store's own schema.

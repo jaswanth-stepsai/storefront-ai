@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { q } from "../../../platform/db";
 import { accountOf } from "../../../platform/auth";
+import { tooMuchAi } from "../../../platform/limits";
 import { createStorefront, storefrontView, UserError } from "../../../platform/storefronts";
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -13,6 +14,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
 }
 
 export async function POST(req: MedusaRequest, res: MedusaResponse) {
+  if ((req.body as { brief?: string })?.brief?.trim() && tooMuchAi(res, accountOf(req).id)) return;
   try { res.json({ storefront: storefrontView(await createStorefront(req.scope, accountOf(req), (req.body || {}) as never)) }); }
   catch (e) {
     if (e instanceof UserError) return res.status(e.status).json({ message: e.message, friendly: true });

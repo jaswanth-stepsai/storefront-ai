@@ -15,6 +15,8 @@ services:
       COOKIE_SECRET: ${COOKIE_SECRET:-change-me-cookie}
       ACCOUNT_JWT_SECRET: ${ACCOUNT_JWT_SECRET:-change-me-account}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:9000}
+      PROVIDER_SECRET: ${PROVIDER_SECRET:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}

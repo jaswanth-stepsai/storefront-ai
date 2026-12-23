@@ -1,15 +1,17 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type StorefrontRow } from "@/lib/api";
+import { api, ApiError, type StorefrontRow } from "@/lib/api";
 import type { Spec } from "@/lib/spec";
 
-type View = StorefrontRow & { spec: Spec; draft: Spec | null; unpublished: boolean; preview_slug: string };
+type View = StorefrontRow & { spec: Spec; draft: Spec | null; unpublished: boolean; preview_slug: string; rev: number };
 
 // The draft being edited: every change is kept by itself and can be undone. Shoppers see it only after publish.
 export function useDesign(slug: string) {
   const [spec, setSpec] = useState<Spec | null>(null);
   const [state, setState] = useState<"saved" | "saving" | "error">("saved");
   const [error, setError] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const base = useRef<number | undefined>(undefined); // the revision our design is built on
   const [unpublished, setUnpublished] = useState(false);
   const [preview, setPreview] = useState("");
   const [rev, setRev] = useState(0);
@@ -22,7 +24,7 @@ export function useDesign(slug: string) {
   const lastEdit = useRef(0);
 
   const show = useCallback((s: Spec) => { latest.current = s; setSpec(s); }, []);
-  const apply = useCallback((f: View) => { setUnpublished(f.unpublished); setPreview(f.preview_slug); }, []);
+  const apply = useCallback((f: View) => { base.current = f.rev; setUnpublished(f.unpublished); setPreview(f.preview_slug); }, []);
   const load = useCallback(async () => {
     const { storefront: f } = await api<{ storefront: View }>(`/platform/storefronts/${slug}`);
     apply(f); show(f.draft ?? f.spec);
@@ -36,10 +38,10 @@ export function useDesign(slug: string) {
       if (!dirty.current) return;
       dirty.current = false;
       try {
-        apply((await api<{ storefront: View }>(`/platform/storefronts/${slug}`, { method: "PATCH", json: { spec: latest.current } })).storefront);
+        apply((await api<{ storefront: View }>(`/platform/storefronts/${slug}`, { method: "PATCH", json: { spec: latest.current, rev: base.current } })).storefront);
         if (!dirty.current) setState("saved");
-        setError(""); setRev((x) => x + 1);
-      } catch (e) { dirty.current = true; setState("error"); setError((e as Error).message); }
+        setError(""); setConflict(false); setRev((x) => x + 1);
+      } catch (e) { dirty.current = true; setState("error"); setError((e as Error).message); setConflict(e instanceof ApiError && e.status === 409); }
     });
     return queue.current;
   }, [slug, apply]);
@@ -80,8 +82,17 @@ export function useDesign(slug: string) {
     lastEdit.current = 0; setRev((x) => x + 1);
   }, [flush, load]);
 
+  // two people changed the design: take the other one, or put ours on top of it
+  const settle = useCallback(async (mine: boolean) => {
+    try {
+      if (mine) base.current = undefined; else { dirty.current = false; await load(); setState("saved"); setError(""); setRev((x) => x + 1); }
+      setConflict(false);
+      if (mine) await flush();
+    } catch (e) { setError((e as Error).message); }
+  }, [flush, load]);
+
   return {
-    spec, change, state, error, unpublished, preview, rev, remote, flush, undo: () => step(past, future), redo: () => step(future, past),
+    conflict, settle, spec, change, state, error, unpublished, preview, rev, remote, flush, undo: () => step(past, future), redo: () => step(future, past),
     canUndo: past.current.length > 0, canRedo: future.current.length > 0,
   };
 }

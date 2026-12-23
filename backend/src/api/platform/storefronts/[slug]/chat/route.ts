@@ -1,6 +1,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http";
 import { q } from "../../../../../platform/db";
 import { accountOf } from "../../../../../platform/auth";
+import { tooMuchAi } from "../../../../../platform/limits";
 import { chat, storefrontFor, UserError } from "../../../../../platform/storefronts";
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -15,6 +16,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   if (!f) return res.status(404).json({ message: "Storefront not found.", friendly: true });
   const message = String((req.body as { message?: string })?.message || "").trim();
   if (!message) return res.status(400).json({ message: "Write what you'd like to change.", friendly: true });
+  if (tooMuchAi(res, a.id)) return;
   try { res.json({ message: await chat(req.scope, a, f, message) }); }
   catch (e) {
     if (e instanceof UserError) return res.status(e.status).json({ message: e.message, friendly: true });

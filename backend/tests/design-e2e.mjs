@@ -96,6 +96,14 @@ assert((await ok(`${api}/shuffle`, { json: { what: "all" } })).spec.sections.len
 await page(`/s/${draft}`);
 assert((await ok(`${api}/versions`)).versions.length > 3);
 
+// two editors: the second save on an old design is refused, and nothing is lost
+const seen = (await ok(api)).storefront;
+const edit = (tagline, rev) => call(api, { method: "PATCH", json: { spec: { ...seen.draft, tagline }, rev } });
+assert.equal((await edit("first", seen.rev)).status, 200);
+assert.equal((await edit("second", seen.rev)).status, 409);
+assert.equal((await ok(api)).storefront.draft.tagline, "first");
+assert.equal((await edit("second", (await ok(api)).storefront.rev)).status, 200);
+
 // another account cannot touch it
 const mine = token;
 token = (await ok("/platform/auth/signup", { json: { email: `x-${email}`, name: "Other", password: "design-test-pass" } })).token;
@@ -131,6 +139,11 @@ if (process.argv.includes("--ai")) {
     await ok(at, { method: "DELETE" });
   }));
 }
+// guessing a password stops after a few tries
+const guess = [];
+for (let i = 0; i < 12; i++) guess.push((await call("/platform/auth/login", { json: { email: `guess-${email}`, password: "wrong" } })).status);
+assert.deepEqual([guess[0], guess.at(-1)], [401, 429]);
+
 if (process.argv.includes("--keep")) console.log(`kept: ${WEB}/storefronts/${slug}/design  (${email} / design-test-pass)`);
 else await ok(api, { method: "DELETE" });
 console.log("design end-to-end ok");

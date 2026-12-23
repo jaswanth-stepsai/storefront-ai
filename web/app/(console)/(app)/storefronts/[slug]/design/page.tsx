@@ -137,7 +137,7 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
           <Button size="small" className="max-lg:h-10 max-lg:px-4" disabled={!design.unpublished || busy} onClick={publish}>Publish</Button>
         </div>
       </header>
-      {(err || design.error) && <Text className="border-b border-ui-border-base px-4 py-2 text-ui-fg-error" role="alert">{err || design.error}</Text>}
+      {(err || design.error) && <Text className="border-b border-ui-border-base px-4 py-2 text-ui-fg-error" role="alert">{err || design.error}{design.conflict && <span className="ml-3 inline-flex gap-2"><Button size="small" variant="secondary" onClick={() => design.settle(false)}>Load the other version</Button><Button size="small" variant="secondary" onClick={() => design.settle(true)}>Keep mine</Button></span>}</Text>}
 
       {!ready ? <Text className="p-6 text-ui-fg-muted">Loading…</Text> : (
         <div className="flex min-h-0 flex-1">

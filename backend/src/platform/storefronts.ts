@@ -28,18 +28,23 @@ export async function storefrontFor(account: Account, slug: string) {
 // `spec` is what shoppers see; `draft` is the unpublished work, null when there is none.
 const view = (f: any) => f && ({ id: f.id, slug: f.slug, name: f.name, status: f.status, store: f.store_slug ? { slug: f.store_slug, name: f.store_name } : null,
   sales_channel_id: f.sales_channel_id, created_at: f.created_at, updated_at: f.updated_at, spec: readSpec(f.spec),
-  draft: f.draft ? readSpec(f.draft) : null, unpublished: !!f.draft, preview_slug: `${f.slug}~${f.preview_key}` });
+  draft: f.draft ? readSpec(f.draft) : null, rev: f.rev, unpublished: !!f.draft, preview_slug: `${f.slug}~${f.preview_key}` });
 export const storefrontView = view;
 // Designs saved by an earlier engine are brought up to date when read.
 export const readSpec = (spec: unknown) => { try { return normalizeSpec(spec); } catch { return spec; } };
 export const workingSpec = (f: any) => normalizeSpec(f.draft ?? f.spec);
 
+// Automatic history keeps the last 50 changes; saved and published versions stay.
 export const addVersion = (storefrontId: string, spec: unknown, note: string, kind: "auto" | "saved" | "published" = "auto") =>
-  q("INSERT INTO storefront_versions (id,storefront_id,spec,note,kind) VALUES ($1,$2,$3,$4,$5)", [newId("ver"), storefrontId, JSON.stringify(spec), note.slice(0, 120), kind]);
+  q(`WITH old AS (DELETE FROM storefront_versions WHERE id IN (SELECT id FROM storefront_versions WHERE storefront_id=$2 AND kind='auto' ORDER BY created_at DESC OFFSET 49))
+     INSERT INTO storefront_versions (id,storefront_id,spec,note,kind) VALUES ($1,$2,$3,$4,$5)`, [newId("ver"), storefrontId, JSON.stringify(spec), note.slice(0, 120), kind]);
 
+export const CONFLICT = "This design was changed somewhere else in the meantime.";
+// `rev` is the revision the change was made on: if the design has moved on since, nothing is written.
 // Every change goes to the draft; shoppers see nothing until publish. Quick successive hand edits share one history entry.
-export async function saveDraft(storefrontId: string, spec: Spec, note: string, merge = false) {
-  await q("UPDATE storefronts SET draft = CASE WHEN spec = $2::jsonb THEN NULL ELSE $2::jsonb END, updated_at=now() WHERE id=$1", [storefrontId, JSON.stringify(spec)]);
+export async function saveDraft(storefrontId: string, spec: Spec, note: string, rev?: number, merge = false) {
+  const [ok] = await q("UPDATE storefronts SET draft = CASE WHEN spec = $2::jsonb THEN NULL ELSE $2::jsonb END, rev=rev+1, updated_at=now() WHERE id=$1 AND ($3::int IS NULL OR rev=$3) RETURNING id", [storefrontId, JSON.stringify(spec), rev ?? null]);
+  if (!ok) throw new UserError(CONFLICT, 409);
   const last = merge ? await q1("SELECT id,note,kind, created_at > now() - interval '2 minutes' AS recent FROM storefront_versions WHERE storefront_id=$1 ORDER BY created_at DESC LIMIT 1", [storefrontId]) : null;
   if (last?.recent && last.kind === "auto" && last.note === note) await q("UPDATE storefront_versions SET spec=$2 WHERE id=$1", [last.id, JSON.stringify(spec)]);
   else await addVersion(storefrontId, spec, note);
@@ -48,10 +53,10 @@ export async function saveDraft(storefrontId: string, spec: Spec, note: string, 
 export async function publish(f: any) {
   if (!f.draft) return;
   const spec = workingSpec(f);
-  await q("UPDATE storefronts SET spec=$2, draft=NULL, name=$3, updated_at=now() WHERE id=$1", [f.id, JSON.stringify(spec), spec.name]);
+  await q("UPDATE storefronts SET spec=$2, draft=NULL, name=$3, rev=rev+1, updated_at=now() WHERE id=$1", [f.id, JSON.stringify(spec), spec.name]);
   await addVersion(f.id, spec, "Published", "published");
 }
-export const discardDraft = (storefrontId: string) => q("UPDATE storefronts SET draft=NULL, updated_at=now() WHERE id=$1", [storefrontId]);
+export const discardDraft = (storefrontId: string) => q("UPDATE storefronts SET draft=NULL, rev=rev+1, updated_at=now() WHERE id=$1", [storefrontId]);
 
 // ---------- products and collections in the linked store (Medusa workflows, in that store's context) ----------
 const art = (title: string, hue: number) => `${PUBLIC_URL()}/public/art?h=${Math.round(hue)}&t=${encodeURIComponent(title.slice(0, 40))}`;
@@ -161,7 +166,7 @@ export async function chat(scope: MedusaContainer, account: Account, f: any, mes
   const history = await q("SELECT role,content FROM chat_messages WHERE storefront_id=$1 ORDER BY created_at", [f.id]);
   let gen: Generated;
   try { gen = await editStore(workingSpec(f), history, message, newSession()); } catch (e) { throw friendlyAi(e); }
-  await saveDraft(f.id, gen.spec, message);
+  await saveDraft(f.id, gen.spec, message, f.rev);
   // products live in the store, not in the design, so they cannot wait for publish
   if (gen.products.length && f.store_slug) gen.message += ` ${gen.products.length === 1 ? "The new product is" : "The new products are"} already in your store.`;
   await q("INSERT INTO chat_messages (id,storefront_id,role,content) VALUES ($1,$2,'user',$3),($4,$2,'assistant',$5)", [newId("msg"), f.id, message, newId("msg"), gen.message]);
@@ -188,7 +193,7 @@ export async function write(f: any, o: { section?: string; page?: string; kind?:
       let slug = made.slug;
       for (let i = 2; spec.pages.some((p) => p.slug === slug); i++) slug = `${made.slug.slice(0, 36)}-${i}`;
       const next = normalizeSpec({ ...spec, pages: [...spec.pages, { ...made, slug }] }, spec);
-      await saveDraft(f.id, next, `New page: ${made.title}`);
+      await saveDraft(f.id, next, `New page: ${made.title}`, f.rev);
       return { message, page: slug };
     }
     const at = list.findIndex((s) => s.id === o.section);
@@ -199,7 +204,7 @@ export async function write(f: any, o: { section?: string; page?: string; kind?:
     if (at < 0) for (let i = 1; taken.has(id); i++) id = `a${i}`;
     const nextList = at < 0 ? [...list, { ...section, id }] : list.map((s, i) => (i === at ? section : s));
     const next = page ? { ...spec, pages: spec.pages.map((p) => (p === page ? { ...p, sections: nextList } : p)) } : { ...spec, sections: nextList };
-    await saveDraft(f.id, normalizeSpec(next, spec), o.request);
+    await saveDraft(f.id, normalizeSpec(next, spec), o.request, f.rev);
     return { message, section: id };
   } catch (e) { throw e instanceof UserError ? e : friendlyAi(e); }
 }
