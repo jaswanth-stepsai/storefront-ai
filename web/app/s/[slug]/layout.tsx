@@ -12,8 +12,7 @@ import "./styles/more.css";
 import "./styles/options.css";
 import Link from "next/link";
 import Extras from "@/components/sf/Extras";
-import { loadStoreOrNull } from "@/lib/medusa";
-import { loadCollections } from "@/lib/ctx";
+import { loadCollections, loadStoreOrNull } from "@/lib/ctx";
 import { fontHref, styleSheet, tokens } from "@/lib/style";
 import Header from "@/components/sf/Header";
 import Footer from "@/components/sf/Footer";
@@ -53,7 +52,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
       {spec.announcement && <div className="an" data-v={spec.layout.announcement}><span>{more ? <Link href={more}>{spec.announcement}</Link> : spec.announcement}</span>{marquee && <span aria-hidden="true">{spec.announcement}</span>}</div>}
       <Header slug={slug} name={spec.name} brand={spec.brand} variant={spec.layout.header} nav={nav} collections={collections} />
       <main>{children}</main>
-      <Footer slug={slug} spec={spec} collections={collections} />
+      <Footer slug={slug} spec={spec} collections={collections} regions={store.regions} region={store.region_id} />
       <Extras slug={slug} site={spec.site} preview={slug.includes("~")} />
       <ContrastGuard />
     </div>

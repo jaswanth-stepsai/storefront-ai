@@ -140,3 +140,6 @@
   .sf .it-track { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .sf .it[data-v="bento"] .it-item { grid-column: auto; } .sf .it[data-v="zigzag"] .it-item { width: 90%; }
   .sf .sx .sf-wrap { min-width: 0; } .sf .sx:has(.it[data-v="aside"]) > .sf-wrap { display: block; }
 }
+.ft-region select { font: inherit; color: inherit; background: transparent; border: max(var(--bw), 1px) solid var(--line); border-radius: min(var(--radius), 10px); padding: 4px 8px; max-width: 100%; } .ft-region option { color: #111; background: #fff; }
+/* Stripe draws dark text in here, whatever the theme */
+.card-form { background: #fff; color: #111; padding: 16px; border-radius: min(var(--radius), 18px); border: max(var(--bw), 1px) solid var(--line); min-height: 120px; }

@@ -17,7 +17,7 @@ export function ProductCard({ p, base, variant, words }: { p: Product; base: str
         {p.collection && <span className="pc-tag" data-p="tag">{p.collection.title}</span>}
         <span className="pc-title" data-p="title">{p.title}</span>
         <span className="pc-desc">{p.description}</span>
-        <span className="pc-price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</span>
+        <span className="pc-price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price, p.currency)}</span>
         <span className="pc-cta" data-p="cta">{words.view}</span>
       </div>
     </Link>

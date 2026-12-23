@@ -12,6 +12,7 @@
 - More payment providers (PayPal, Cashfree, PayU, Mollie, Adyen etc.) and carriers (DTDC, Velocity, Shiprocket, Blue Dart, Shippo, EasyPost): each needs an adapter and, for payments, a storefront payment step.
 - FedEx shipment booking/labels (rates only today); verify Delhivery/Razorpay against real accounts.
 - Redis event bus: carry the store in each queued event.
-- Per-store migration runner for Medusa upgrades.
+- Rate limits are counted in one process; move them to Redis with a second backend.
+- Sorting and filtering by price reads every price; move to Medusa's index module for shops with many thousands of products.
 - Check provider keys on save (a test call to Stripe/SendGrid/S3).
-- Design engine: dragging inside the preview, per-page header/footer, clean up unused uploaded images, self-hosted fonts (Google Fonts today).
+- Design engine: dragging inside the preview, per-page header/footer, self-hosted fonts (Google Fonts today).

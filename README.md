@@ -8,4 +8,15 @@ Create stores and storefronts with AI. One backend on Medusa's modules serves ev
 
 Folders: `web/` (Next.js, frontend only) · `backend/` (Medusa app with our tenancy layer, serves every store).
 
-Status: the architecture was reset on 2026-12-22 (decisions 0009 to 0013). The repo does not build until phase P8 lands.
+## Run it
+
+`docker compose up -d --build`, then open http://localhost:3000 (backend on :9000). It works without any settings; copy `.env.example` to `.env` to add an AI key, pictures storage or email.
+
+## Test it
+
+- `pnpm test` in `backend/` and `web/`: no servers needed.
+- `pnpm test:stack` in `backend/`: against the running stack. The payment tests use stand-ins for Stripe, Razorpay and Delhivery, so start the stack with `STRIPE_API_BASE=http://host.docker.internal:9912 RAZORPAY_API_BASE=http://host.docker.internal:9911 DELHIVERY_API_BASE=http://host.docker.internal:9911`.
+
+## Medusa updates
+
+Every start updates the template and then every store (`backend/scripts/migrate-stores.mjs`). A store that could not be updated is named in the log; the others keep working. Run the script with a store's slug to try that one again.

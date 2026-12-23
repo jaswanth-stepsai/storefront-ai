@@ -17,6 +17,7 @@ export const CATALOG: Provider[] = [
     ] },
   { id: "stripe", category: "payment", name: "Stripe", blurb: "Cards and wallets worldwide", status: "ready",
     fields: [
+      { key: "publishable_key", label: "Publishable key", hint: "Starts with pk_" },
       { key: "api_key", label: "Secret key", secret: true, hint: "Starts with sk_" },
       { key: "webhook_secret", label: "Webhook signing secret", secret: true, optional: true, hint: "Starts with whsec_" },
       { key: "capture", label: "Take the money", options: ["when the order is placed", "when you mark it paid"], optional: true },

@@ -15,7 +15,10 @@
   "scripts": {
     "build": "medusa build",
     "start": "medusa start",
-    "dev": "medusa develop"
+    "dev": "medusa develop",
+    "typecheck": "tsc --noEmit",
+    "test": "node -r ts-node/register tests/platform.test.ts && node -r ts-node/register tests/design.test.ts",
+    "test:stack": "node tests/isolation.mjs && node tests/parity.mjs && node tests/design-e2e.mjs && node tests/shop.mjs && node tests/razorpay.mjs"
   },
   "dependencies": {
     "@medusajs/admin-sdk": "2.18.0",

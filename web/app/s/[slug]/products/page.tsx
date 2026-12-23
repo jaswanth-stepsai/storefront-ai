@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCollections, loadStore } from "@/lib/ctx";
 import { queryProducts, type Sort } from "@/lib/medusa";
+import { Pager } from "@/components/sf/Pager";
 import { ProductList } from "@/components/sf/ProductList";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,7 @@ export default async function Shop({ params, searchParams }: { params: Promise<{
           ))}
         </div>
         <ProductList products={res.products} base={base} variant={layout.productList} card={layout.card} words={labels} />
-        {res.pages > 1 && (
-          <nav className="pager">
-            {Array.from({ length: res.pages }, (_, i) => i + 1).map((n) => <Link key={n} href={link({ page: String(n) })} className={n === res.page ? "on" : ""}>{n}</Link>)}
-          </nav>
-        )}
+        <Pager page={res.page} pages={res.pages} link={(n) => link({ page: String(n) })} />
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadProducts, loadStore } from "@/lib/ctx";
-import { getProduct } from "@/lib/medusa";
+import { getProduct, queryProducts } from "@/lib/medusa";
 import AddToCart from "@/components/sf/AddToCart";
 import Gallery from "@/components/sf/Gallery";
 import { Heading } from "@/components/sf/sections";
@@ -23,8 +23,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const p = await getProduct(store, handle).catch(() => null);
   if (!p) notFound();
   const base = `/s/${slug}`;
-  const all = await loadProducts(slug);
-  const related = [...all.filter((x) => x.id !== p.id && p.collection && x.collection?.id === p.collection.id), ...all.filter((x) => x.id !== p.id && x.collection?.id !== p.collection?.id)].slice(0, 4);
+  const [all, siblings] = await Promise.all([loadProducts(slug), p.collection ? queryProducts(store, { collection: p.collection.id, per: 5 }).then((r) => r.products) : []]);
+  const related = [...siblings.filter((x) => x.id !== p.id), ...all.filter((x) => x.id !== p.id && x.collection?.id !== p.collection?.id)].slice(0, 4);
   const { layout, labels, pages } = store.spec;
   const has = (page: string) => pages.some((x) => x.slug === page);
   return (
@@ -36,7 +36,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="pdp-head">
           {p.collection && <div className="eyebrow pdp-tag">{p.collection.title}</div>}
           <h1 data-p="title">{p.title}</h1>
-          <div className="price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</div>
+          <div className="price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price, p.currency)}</div>
         </div>
         <div className="pdp-media" data-p="media"><Gallery images={p.images} alt={p.title} /></div>
         <div className="pdp-buy">

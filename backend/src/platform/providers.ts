@@ -54,6 +54,7 @@ export async function saveProvider(storeId: string, slug: string, id: string, in
   await q("INSERT INTO store_providers (store_id,kind,config) VALUES ($1,$2,$3) ON CONFLICT (store_id,kind) DO UPDATE SET config=$3, updated_at=now()", [storeId, id, seal(next)]);
   cache.delete(`${slug}:${id}`);
   forgetStore(slug);
+  return !row; // connected for the first time
 }
 
 export async function removeProvider(storeId: string, slug: string, id: string) {

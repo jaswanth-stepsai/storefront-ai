@@ -105,7 +105,7 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
           <div className="fp-info" {...(s.variant === "halves" && { "data-tone": "primary" })}>
             {s.title && <span className="eyebrow">{s.title}</span>}
             <h2 data-p="title"><Link href={`${base}/p/${p.handle}`}>{p.title}</Link></h2>
-            <div className="fp-price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</div>
+            <div className="fp-price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price, p.currency)}</div>
             <p data-p="text">{p.description}</p>
             <AddToCart key={p.id} slug={slug} variants={p.variants} label={words.addToCart} soldOut={words.soldOut} />
           </div>
@@ -346,7 +346,7 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
           <div className="look-media art art-gradient" data-p="media">{s.image && <Img src={s.image} />}</div>
           <div className="look-side" {...(s.variant === "panel" && { "data-tone": "primary" })}>
             <Heading title={s.title} text={s.text} />
-            <div className="look-list">{list.map((p) => <Link key={p.id} href={`${base}/p/${p.handle}`}>{p.thumbnail && <Img src={p.thumbnail} />}<span><b>{p.title}</b><span className="muted">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</span></span></Link>)}</div>
+            <div className="look-list">{list.map((p) => <Link key={p.id} href={`${base}/p/${p.handle}`}>{p.thumbnail && <Img src={p.thumbnail} />}<span><b>{p.title}</b><span className="muted">{p.variants.length > 1 ? "From " : ""}{money(p.price, p.currency)}</span></span></Link>)}</div>
           </div>
         </div>
       );

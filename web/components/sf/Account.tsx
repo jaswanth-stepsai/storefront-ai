@@ -3,7 +3,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { loadStore, shopper, type OrderView, type Shopper, type Store } from "@/lib/medusa";
-import { COUNTRIES } from "./Checkout";
 import { money } from "./format";
 
 type Ctx = { store: Store; me: Shopper; refresh: () => void };
@@ -118,7 +117,8 @@ type Addr = { first_name?: string; last_name?: string; address_1?: string; city?
 export function ProfileForm() {
   const { store, me, refresh } = useAcct();
   const [n, setN] = useState(me.name);
-  const [a, setA] = useState<Addr>({ country_code: "us", ...me.address });
+  const countries = store.regions.flatMap((r) => r.countries);
+  const [a, setA] = useState<Addr>({ country_code: countries[0]?.[0], ...me.address });
   const [state, setState] = useState("");
   async function save(e: React.FormEvent) {
     e.preventDefault(); setState("");
@@ -132,7 +132,7 @@ export function ProfileForm() {
       <div className="two"><input placeholder="First name" value={a.first_name ?? ""} onChange={set("first_name")} /><input placeholder="Last name" value={a.last_name ?? ""} onChange={set("last_name")} /></div>
       <input placeholder="Address" value={a.address_1 ?? ""} onChange={set("address_1")} />
       <div className="two"><input placeholder="City" value={a.city ?? ""} onChange={set("city")} /><input placeholder="State / region" value={a.province ?? ""} onChange={set("province")} /></div>
-      <div className="two"><input placeholder="Postal code" value={a.postal_code ?? ""} onChange={set("postal_code")} /><select value={a.country_code} onChange={set("country_code")}>{COUNTRIES.map(([c, nm]) => <option key={c} value={c}>{nm}</option>)}</select></div>
+      <div className="two"><input placeholder="Postal code" value={a.postal_code ?? ""} onChange={set("postal_code")} /><select value={a.country_code} onChange={set("country_code")}>{countries.map(([c, nm]) => <option key={c} value={c}>{nm}</option>)}</select></div>
       <input placeholder="Phone" value={a.phone ?? ""} onChange={set("phone")} />
       {state && <p className={`note${state === "Saved." ? "" : " err"}`}>{state}</p>}
       <button className="sf-btn">Save</button>

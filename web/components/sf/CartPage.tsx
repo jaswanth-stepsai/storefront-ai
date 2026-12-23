@@ -5,14 +5,16 @@ import { cart as cartApi, loadStore, type CartView } from "@/lib/medusa";
 import { cartKey } from "./Header";
 import { money } from "./format";
 
-export function Summary({ cart, shipping, note }: { cart: CartView; shipping?: number | null; note?: string }) {
-  const ship = shipping ?? null;
-  const total = cart.subtotal - cart.discount + (ship ?? 0);
+export function Summary({ cart, shipping, settled, note }: { cart: CartView; shipping?: number | null; settled?: boolean; note?: string }) {
+  // once shipping is chosen the backend knows the exact total, tax included
+  const ship = settled ? cart.shipping : shipping ?? null;
+  const total = settled ? cart.total : cart.subtotal - cart.discount + (ship ?? 0);
   return (
     <>
       <div className="row"><span>Subtotal</span><span>{money(cart.subtotal, cart.currency)}</span></div>
       {cart.discount > 0 && <div className="row disc"><span>Discount {cart.codes.length ? `(${cart.codes.join(", ")})` : ""}</span><span>−{money(cart.discount, cart.currency)}</span></div>}
       <div className="row"><span>Shipping</span><span>{ship != null ? (ship === 0 ? "Free" : money(ship, cart.currency)) : "Calculated at checkout"}</span></div>
+      {settled && cart.tax > 0 && <div className="row"><span>Tax</span><span>{money(cart.tax, cart.currency)}</span></div>}
       <div className="row total"><span>Total</span><span>{money(total, cart.currency)}</span></div>
       {note && <p className="note">{note}</p>}
     </>
@@ -28,7 +30,7 @@ export function useCart(slug: string) {
     const c = st ? await cartApi.get(st, id).catch(() => null) : null;
     setCart(c && c.items.length ? c : null);
   }, [slug]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); window.addEventListener("cart-updated", load); return () => window.removeEventListener("cart-updated", load); }, [load]);
   return { cart, setCart, load };
 }
 

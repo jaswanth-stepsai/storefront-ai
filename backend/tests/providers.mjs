@@ -32,7 +32,7 @@ const adm = (s, path, o = {}) => j(path, { token: s.token, store: s.slug, ...o }
 
 // Per-store providers: the same Stripe provider id answers differently in each store.
 // alpha saves a (fake) key and reaches Stripe, beta has none and is told so. Nothing is shared.
-await adm(A, `/platform/stores/${A.slug}/providers/stripe`, { token: A.acc, method: "PUT", body: { api_key: "sk_test_not_a_real_key_000000", capture: "when you mark it paid" } }).catch(() => {});
+await adm(A, `/platform/stores/${A.slug}/providers/stripe`, { token: A.acc, method: "PUT", body: { publishable_key: "pk_test_x", api_key: "sk_test_not_a_real_key_000000", capture: "when you mark it paid" } }).catch(() => {});
 const ctx = {};
 for (const s of [A, B]) {
   const region = (await adm(s, "/admin/regions")).regions[0];

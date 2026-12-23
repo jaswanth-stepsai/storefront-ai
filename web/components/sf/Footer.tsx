@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { Spec } from "@/lib/spec";
-import type { Collection } from "@/lib/medusa";
+import type { Collection, Region } from "@/lib/medusa";
+import RegionPicker from "./RegionPicker";
 import { resolveHref } from "./links";
 import { NewsletterForm } from "./Forms";
 import { Logo } from "./Header";
 
-export default function Footer({ slug, spec, collections }: { slug: string; spec: Spec; collections: Collection[] }) {
+export default function Footer({ slug, spec, collections, regions, region }: { slug: string; spec: Spec; collections: Collection[]; regions: Region[]; region: string | null }) {
   const base = `/s/${slug}`;
   const variant = spec.layout.footer;
   const tone = spec.options.footerTone ?? (variant === "inverse" ? "inverse" : "surface");
@@ -31,7 +32,7 @@ export default function Footer({ slug, spec, collections }: { slug: string; spec
             </div>
           ))}
         </nav>
-        <div className="ft-base"><span>{spec.footer.text || `© ${new Date().getFullYear()} ${spec.name}. All rights reserved.`}</span><span>{spec.labels.footerNote}</span></div>
+        <div className="ft-base"><span>{spec.footer.text || `© ${new Date().getFullYear()} ${spec.name}. All rights reserved.`}</span>{regions.length > 1 && <RegionPicker slug={slug} regions={regions} value={region} />}<span>{spec.labels.footerNote}</span></div>
       </div>
     </footer>
   );

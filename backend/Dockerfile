@@ -10,4 +10,5 @@ COPY .npmrc ./
 RUN pnpm install --prod --no-frozen-lockfile
 ENV NODE_ENV=production
 EXPOSE 9000
-CMD ["sh", "-c", "./node_modules/.bin/medusa db:migrate && exec ./node_modules/.bin/medusa start"]
+# A store whose update fails is named in the log and does not keep the others from starting.
+CMD ["sh", "-c", "./node_modules/.bin/medusa db:migrate && { node /app/scripts/migrate-stores.mjs || true; } && exec ./node_modules/.bin/medusa start"]

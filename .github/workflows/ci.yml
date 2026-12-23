@@ -1,0 +1,47 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, "feature/**", "fix/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { app: [backend, web] }
+    defaults: { run: { working-directory: "${{ matrix.app }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.34.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --frozen-lockfile
+      # web/admin is a copy of Medusa's dashboard written for React 18 types; only our own files must be clean
+      - name: Type check
+        run: pnpm exec tsc --noEmit > types.txt || true; ! grep -E '^[^ ].*error TS' types.txt | grep -v '^admin/'
+      - run: pnpm test
+
+  stack:
+    runs-on: ubuntu-latest
+    env:
+      STRIPE_API_BASE: http://172.17.0.1:9912
+      RAZORPAY_API_BASE: http://172.17.0.1:9911
+      DELHIVERY_API_BASE: http://172.17.0.1:9911
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: docker compose up -d --build --wait --wait-timeout 600
+      - run: for i in $(seq 60); do curl -fs localhost:3000/robots.txt && exit 0; sleep 2; done; exit 1
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.34.9 }
+      - run: pnpm install --frozen-lockfile && pnpm test:stack
+        working-directory: backend
+      - if: failure()
+        run: docker compose logs --tail 300

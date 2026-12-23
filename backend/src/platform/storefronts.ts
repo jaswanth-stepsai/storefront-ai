@@ -1,6 +1,6 @@
 import type { MedusaContainer } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
-import { createCollectionsWorkflow, createProductsWorkflow } from "@medusajs/medusa/core-flows";
+import { createCollectionsWorkflow, createInventoryLevelsWorkflow, createProductsWorkflow } from "@medusajs/medusa/core-flows";
 import { newId, q, q1 } from "./db";
 import { slugify } from "./stores";
 import { runWithTenant } from "../tenancy/context";
@@ -61,6 +61,9 @@ export const discardDraft = (storefrontId: string) => q("UPDATE storefronts SET 
 // ---------- products and collections in the linked store (Medusa workflows, in that store's context) ----------
 const art = (title: string, hue: number) => `${PUBLIC_URL()}/public/art?h=${Math.round(hue)}&t=${encodeURIComponent(title.slice(0, 40))}`;
 
+// 25 over 4 options: 7, 6, 6, 6
+export const share = (total: number, parts: number, n: number) => Math.floor(total / parts) + (n < total % parts ? 1 : 0);
+
 export async function addCatalog(scope: MedusaContainer, storeSlug: string, salesChannelId: string, products: ProductInput[], collections: string[]) {
   return runWithTenant(storeSlug, async () => {
     const query = scope.resolve(ContainerRegistrationKeys.QUERY);
@@ -77,7 +80,10 @@ export async function addCatalog(scope: MedusaContainer, storeSlug: string, sale
     const used = new Set(handles.map((h: any) => h.handle));
     const uniq = (t: string) => { const b = slugify(t).replace(/_/g, "-") || "product"; let h = b; for (let i = 2; used.has(h); i++) h = `${b}-${i}`; used.add(h); return h; };
     if (!products.length) return 0;
-    await createProductsWorkflow(scope).run({
+    // priced for the region shoppers see first; without a price there they could not buy
+    const { data: [region] } = await query.graph({ entity: "region", fields: ["currency_code"] });
+    const currency_code = region?.currency_code ?? "usd";
+    const { result: made } = await createProductsWorkflow(scope).run({
       input: {
         products: products.map((p) => {
           const opt = p.options[0] ?? { name: "Default", values: ["Default"] };
@@ -87,11 +93,20 @@ export async function addCatalog(scope: MedusaContainer, storeSlug: string, sale
             collection_id: p.collection ? byName.get(p.collection) : undefined,
             shipping_profile_id: profile?.id, sales_channels: [{ id: salesChannelId }],
             options: [{ title: opt.name, values: opt.values }],
-            variants: opt.values.map((v) => ({ title: v, options: { [opt.name]: v }, manage_inventory: false, prices: [{ currency_code: "usd", amount: p.price }] })),
+            variants: opt.values.map((v) => ({ title: v, options: { [opt.name]: v }, manage_inventory: true, prices: [{ currency_code, amount: p.price }] })),
           };
         }),
       },
     });
+    // the number in stock is kept at the location this sales channel sells from, shared out over the options
+    const { data: [channel] } = await query.graph({ entity: "sales_channel", fields: ["stock_locations.id"], filters: { id: salesChannelId } });
+    const location_id = (channel as any)?.stock_locations?.[0]?.id;
+    const { data: variants } = await query.graph({ entity: "product_variant", fields: ["product_id", "inventory_items.inventory_item_id"], filters: { product_id: made.map((p) => p.id) } });
+    const levels = made.flatMap((p, i) => {
+      const own = variants.filter((v: any) => v.product_id === p.id);
+      return own.flatMap((v: any, n: number) => (v.inventory_items ?? []).map((x: any) => ({ inventory_item_id: x.inventory_item_id, location_id, stocked_quantity: share(products[i].stock, own.length, n) })));
+    });
+    if (location_id && levels.length) await createInventoryLevelsWorkflow(scope).run({ input: { inventory_levels: levels } });
     return products.length;
   });
 }
