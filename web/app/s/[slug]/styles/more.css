@@ -57,3 +57,10 @@
   .sx-imagetext.sx-imagetext.sx-imagetext.sx-imagetext[data-v="circle"] .it-media { min-height: 0; } .sx-imagetext.sx-imagetext.sx-imagetext[data-v="panel"] .imagetext { gap: 0; } .sx-imagetext.sx-imagetext.sx-imagetext[data-v="panel"] :is(.it-media, .copy) { border-radius: 0; }
   .sx-banner[data-v="pill"] .banner-in, .sx-newsletter.sx-newsletter[data-v="pill"] .news-box { border-radius: var(--radius-card); padding: 28px; }
 }
+
+/* Layouts made on request arrange the working pieces themselves, so the pieces let go of their usual places. */
+.pdp[data-v="mine"] { display: block; } .pdp[data-v="mine"] :is(.crumbs, .pdp-more) { grid-area: auto; }
+.ft[data-v="mine"] :is(.ft-news, .ft-cols, .ft-base) { grid-area: auto; } .ft[data-v="mine"] { padding-block: 48px 24px; }
+.hd-mine { max-width: var(--container); margin: 0 auto; padding: 14px 24px; } .hd-mine :is(.hd-burger, .hd-logo, .hd-menu, .hd-search) { grid-area: auto; }
+[data-v="mine"] img { max-width: 100%; } [data-v="mine"] .media-frame { width: 100%; }
+.pc[data-v="mine"] .art { aspect-ratio: 1; }

@@ -140,7 +140,7 @@ async function uniqueSlug(name: string) {
   for (let i = 2; await q1("SELECT 1 FROM storefronts WHERE slug=$1", [s]); i++) s = `${base}-${i}`;
   return s;
 }
-const friendlyAi = (e: unknown) => new UserError((e as Error).message.startsWith("The AI") ? (e as Error).message : "The AI service isn't available right now. Please try again.", 502);
+export const friendlyAi = (e: unknown) => new UserError((e as Error).message.startsWith("The AI") ? (e as Error).message : "The AI service isn't available right now. Please try again.", 502);
 
 export async function sampleSpec(name: string, wishes: Wishes = {}): Promise<Generated> {
   const spec = normalizeSpec({
@@ -166,11 +166,15 @@ export async function createStorefront(scope: MedusaContainer, account: Account,
   if (brief && !o.sample) { try { gen = await generateStore(brief, o); } catch (e) { throw friendlyAi(e); } }
   else gen = await sampleSpec(o.name?.trim() || "My store", o);
   const id = newId("sf");
-  const slug = await uniqueSlug(o.name?.trim() || gen.spec.name);
+  let slug = "";
   const name = o.name?.trim() || gen.spec.name;
   gen.spec.name = name;
-  await q("INSERT INTO storefronts (id,slug,name,owner_id,spec,pending,status) VALUES ($1,$2,$3,$4,$5,$6,'live')",
-    [id, slug, name, account.id, JSON.stringify(gen.spec), JSON.stringify({ products: gen.products, collections: gen.collections }) ]);
+  // someone else can take the address between looking and saving; then the next free one is used
+  for (let made = false; !made;) {
+    slug = await uniqueSlug(name);
+    made = !!(await q1("INSERT INTO storefronts (id,slug,name,owner_id,spec,pending,status) VALUES ($1,$2,$3,$4,$5,$6,'live') ON CONFLICT (slug) DO NOTHING RETURNING id",
+      [id, slug, name, account.id, JSON.stringify(gen.spec), JSON.stringify({ products: gen.products, collections: gen.collections })]));
+  }
   await addVersion(id, gen.spec, "First design", "published");
   await q("INSERT INTO chat_messages (id,storefront_id,role,content) VALUES ($1,$2,'user',$3),($4,$2,'assistant',$5)", [newId("msg"), id, brief || `Create ${name}`, newId("msg"), gen.message]);
   if (o.store) await linkStorefront(scope, account, await q1("SELECT * FROM storefronts WHERE id=$1", [id]), o.store, o.sales_channel_id);

@@ -5,8 +5,11 @@ import { Icon } from "./icons";
 import { resolveHref } from "./links";
 import { ContactForm, NewsletterForm } from "./Forms";
 import { ProductList } from "./ProductList";
+import { ProductCard } from "./ProductCard";
+import { priceOf, productBag } from "./product";
 import AddToCart from "./AddToCart";
 import { money } from "./format";
+import { Tree } from "./Tree";
 import { Compare, Countdown, Slides, TabBox, VideoBox } from "./Widgets";
 
 export type Ctx = { slug: string; base: string; products: Product[]; collections: Collection[]; spec: Spec };
@@ -57,13 +60,65 @@ function HeroMedia({ s, ctx }: { s: Section; ctx: Ctx }) {
   );
 }
 
+// ---------- which products a section shows ----------
+function chosen(s: Section, ctx: Ctx): Product[] {
+  const col = s.collection ? ctx.collections.find((c) => c.title.toLowerCase() === s.collection.toLowerCase()) : null;
+  const by = (a: Product, b: Product) => s.sort === "price-asc" ? a.price - b.price : s.sort === "price-desc" ? b.price - a.price : s.sort === "name" ? a.title.localeCompare(b.title) : 0;
+  return ctx.products.filter((p) => (!col || p.collection?.id === col.id) && !(s.hideSoldOut && p.soldOut)).sort(by).slice(0, s.limit);
+}
+const featured = (s: Section, ctx: Ctx): Product | undefined => ctx.products.find((x) => x.title.toLowerCase() === String(s.product).toLowerCase()) ?? ctx.products[0];
+function looks(s: Section, ctx: Ctx): Product[] {
+  const named = s.items.flatMap((i: any) => ctx.products.find((p) => i.product && p.title.toLowerCase() === i.product.toLowerCase()) ?? []) as Product[];
+  return [...new Map([...named, ...ctx.products].map((p) => [p.id, p])).values()].slice(0, s.items.length);
+}
+function RowsTable({ s }: { s: Section }) {
+  const [head = [], ...rows] = lines(s.rows).map((l) => l.split("|").map((c) => c.trim()));
+  const cell = (c = "") => (/^yes$/i.test(c) ? <span className="yes" role="img" aria-label="Yes">✓</span> : /^no$/i.test(c) ? <span className="muted" role="img" aria-label="No">–</span> : c);
+  return (
+    <div className="tbl" tabIndex={0} role="region" aria-label={s.title || "Table"}>
+      <table>
+        <thead><tr>{head.map((c, k) => <th key={k} scope="col">{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r, k) => <tr key={k}>{head.map((_, n) => (n ? <td key={n}>{cell(r[n])}</td> : <th key={n} scope="row">{r[0]}</th>))}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+const MapBox = ({ s }: { s: Section }) => (s.address ? <iframe title={s.title || "Map"} loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed`} /> : <div className="media-empty">Add an address to show the map</div>);
+
+// What a layout made on request can show for this section (the backend's list: backend/src/generation/custom.ts).
+function partFor(s: Section, ctx: Ctx) {
+  const { base, slug, spec } = ctx, words = spec.labels;
+  const products = () => s.type === "products" ? chosen(s, ctx) : s.type === "lookbook" ? looks(s, ctx) : s.type === "hero" ? ctx.products.slice(0, 8) : [];
+  const p = s.type === "featured" ? featured(s, ctx) : undefined;
+  const col = s.type === "products" && s.collection ? ctx.collections.find((c) => c.title.toLowerCase() === s.collection.toLowerCase()) : undefined;
+  const list = products();
+  return {
+    bag: { ...s, viewAll: words.viewAll, viewAllHref: col ? `/collections/${col.handle}` : "/products", ...(p && { name: p.title, price: priceOf(p), description: p.description, picture: s.image || p.thumbnail, href: `/p/${p.handle}` }) },
+    lists: {
+      items: (s.items ?? []) as Record<string, any>[],
+      products: list.map((x) => productBag(x, words, `/p/${x.handle}`)),
+      collections: ctx.collections.map((c) => ({ title: c.title, image: ctx.products.find((x) => x.collection?.id === c.id)?.thumbnail, href: `/collections/${c.handle}` })),
+    },
+    blocks: {
+      productCard: (item?: Record<string, any>) => { const x = list.find((y) => y.id === item?.id); return x && <ProductCard p={x} base={base} variant={s.card || spec.layout.card} words={words} />; },
+      buy: () => p && <AddToCart key={p.id} slug={slug} variants={p.variants} label={words.addToCart} soldOut={words.soldOut} />,
+      signup: () => <NewsletterForm slug={slug} label={s.buttonLabel} />, form: () => <ContactForm slug={slug} />, timer: () => <Countdown end={s.end} />,
+      video: () => <div className="media-frame"><VideoBox src={s.video} title={s.title} /></div>, map: () => <div className="media-frame"><MapBox s={s} /></div>,
+      compare: () => <div className="media-frame"><Compare before={s.before} after={s.after} labels={[s.beforeLabel, s.afterLabel]} /></div>,
+      table: () => <RowsTable s={s} />, tabs: () => <TabBox items={s.items} />, slides: (_: unknown, kids: React.ReactNode[]) => <Slides count={kids.length}>{kids}</Slides>,
+    },
+    to: (href: string) => resolveHref(base, href, ctx.collections, spec.pages),
+  };
+}
+
 export function RenderSection({ s, ctx }: { s: Section; ctx: Ctx }) {
+  const made = s.mine ? ctx.spec.custom?.[s.mine] : undefined;
   const onMedia = s.type === "hero" && ["overlay", "bleed", "corner"].includes(s.variant);
   return (
-    <section id={`s-${s.id}`} className={`sx sx-${s.type}`} data-v={s.variant} data-tone={s.tone} data-pic={ctx.spec.styles[`section:${s.id}`]?.base?.["background-image"] ? "" : undefined} data-show={s.show} data-anim={s.anim}
+    <section id={`s-${s.id}`} className={`sx sx-${s.type}`} data-v={made?.tree ? "mine" : s.variant} data-mine={made && s.mine} data-tone={s.tone} data-pic={ctx.spec.styles[`section:${s.id}`]?.base?.["background-image"] ? "" : undefined} data-show={s.show} data-anim={s.anim}
       data-pad={s.pad} data-wide={s.wide} data-align={s.align} data-height={s.height} data-edge={s.edge} data-texture={s.texture}>
       {s.anchor && <span id={s.anchor} className="sx-anchor" />}
-      <Body s={s} ctx={ctx} onMedia={onMedia} />
+      {made?.tree ? <div className={made.full ? undefined : "sf-wrap"}><Tree nodes={made.tree} part={partFor(s, ctx)} /></div> : <Body s={s} ctx={ctx} onMedia={onMedia} />}
     </section>
   );
 }
@@ -86,17 +141,16 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
       );
     case "products": {
       const col = s.collection ? ctx.collections.find((c) => c.title.toLowerCase() === s.collection.toLowerCase()) : null;
-      const by = (a: Product, b: Product) => s.sort === "price-asc" ? a.price - b.price : s.sort === "price-desc" ? b.price - a.price : s.sort === "name" ? a.title.localeCompare(b.title) : 0;
-      const list = ctx.products.filter((p) => (!col || p.collection?.id === col.id) && !(s.hideSoldOut && p.soldOut)).sort(by);
+      const list = chosen(s, ctx);
       return (
         <div className="sf-wrap">
           <Heading title={s.title} text={s.subtitle} more={{ href: col ? `${base}/collections/${col.handle}` : `${base}/products`, label: words.viewAll }} />
-          <ProductList products={list.slice(0, s.limit)} base={base} variant={s.variant} card={s.card || spec.layout.card} words={words} cols={s.columns} />
+          <ProductList products={list} base={base} variant={s.variant} card={s.card || spec.layout.card} words={words} cols={s.columns} />
         </div>
       );
     }
     case "featured": {
-      const p = ctx.products.find((x) => x.title.toLowerCase() === String(s.product).toLowerCase()) ?? ctx.products[0];
+      const p = featured(s, ctx);
       if (!p) return null;
       const src = s.image || p.thumbnail;
       return (
@@ -248,8 +302,7 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
           <Heading title={s.title} text={s.text} />
           <div className="media-frame" data-p="media">
             {s.type === "video" ? <VideoBox src={s.video} title={s.title} />
-              : s.address ? <iframe title={s.title || "Map"} loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(s.address)}&output=embed`} />
-              : <div className="media-empty">Add an address to show the map</div>}
+              : <MapBox s={s} />}
           </div>
         </div>
       );
@@ -298,21 +351,8 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
           </div>
         </div>
       );
-    case "table": {
-      const [head = [], ...rows] = lines(s.rows).map((l) => l.split("|").map((c) => c.trim()));
-      const cell = (c = "") => (/^yes$/i.test(c) ? <span className="yes" role="img" aria-label="Yes">✓</span> : /^no$/i.test(c) ? <span className="muted" role="img" aria-label="No">–</span> : c);
-      return (
-        <div className="sf-wrap tablesec">
-          <Heading title={s.title} text={s.text} />
-          <div className="tbl" tabIndex={0} role="region" aria-label={s.title || "Table"}>
-            <table>
-              <thead><tr>{head.map((c, k) => <th key={k} scope="col">{c}</th>)}</tr></thead>
-              <tbody>{rows.map((r, k) => <tr key={k}>{head.map((_, n) => (n ? <td key={n}>{cell(r[n])}</td> : <th key={n} scope="row">{r[0]}</th>))}</tr>)}</tbody>
-            </table>
-          </div>
-        </div>
-      );
-    }
+    case "table":
+      return <div className="sf-wrap tablesec"><Heading title={s.title} text={s.text} /><RowsTable s={s} /></div>;
     case "tabs":
       return <div className="sf-wrap tabsec"><Heading title={s.title} text={s.subtitle} /><TabBox items={s.items} /></div>;
     case "beforeafter":
@@ -339,8 +379,7 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
         </div>
       );
     case "lookbook": {
-      const named = s.items.flatMap((i: any) => ctx.products.find((p) => i.product && p.title.toLowerCase() === i.product.toLowerCase()) ?? []) as Product[];
-      const list = [...new Map([...named, ...ctx.products].map((p) => [p.id, p])).values()].slice(0, s.items.length);
+      const list = looks(s, ctx);
       return (
         <div className="sf-wrap look">
           <div className="look-media art art-gradient" data-p="media">{s.image && <Img src={s.image} />}</div>

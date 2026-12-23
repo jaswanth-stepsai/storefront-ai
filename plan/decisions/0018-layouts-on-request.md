@@ -1,0 +1,10 @@
+# 0018 Layouts on request
+
+Date: 2026-12-23. Status: accepted. Builds on 0015 and 0017; "spec, not code" still holds.
+
+- A merchant can describe a layout for any section or component when the built-in ones do not fit. In order, the system: uses a **built-in layout** that already does it; places things differently in the closest one with **rules**; or builds a **new arrangement**.
+- A new arrangement is a tree of plain elements bound to the part's own fields, lists and working pieces (add to cart, signup form, menu, gallery ...). It is data, checked by `backend/src/generation/custom.ts` and drawn by `web/components/sf/Tree.tsx`. Nothing the AI writes runs as code. Sections, product cards, header, footer and product page can be built anew; buttons, headings, announcement bar, shop page, product grid and cart only take rules, because their markup carries their behaviour.
+- **Outline only.** A layout says where things sit and how big they are. Colors, backgrounds, fonts, borders, corners and shadows are refused by the checker. Asked for those, the assistant says that the layout can do it, to save it, and to change it under Style or in Site design. One layout then suits every storefront, and no AI rounds go into styling that the merchant can do directly.
+- **Checks before a merchant sees it:** rules may only point at elements that exist; every field is shown unless the merchant left it out; working pieces are never lost; words come only from fields, so they stay editable and translatable; several columns need a phone version. What fails goes back to the model with the reason.
+- **A conversation, not one prompt.** It has its own page with chat, live preview and every version. Rounds are unsaved rows that only the preview shows (`name~key~layout`); the draft does not change until the merchant saves. Unsaved rounds go after 7 days.
+- **Saved layouts belong to the account** and work on all of its storefronts. A design keeps its own copy of the ones it uses, so changing or deleting a saved layout never changes a live site.

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { Button, DropdownMenu, IconButton, Text, usePrompt } from "@medusajs/ui";
 import { ArrowLeft, ArrowUturnLeft, ClockSolid, EllipsisHorizontal } from "@medusajs/icons";
@@ -8,16 +9,16 @@ import Preview, { type Picked } from "@/components/console/Preview";
 import Ai, { type Write } from "@/components/console/builder/Ai";
 import { CmsNav, CmsPanel } from "@/components/console/builder/Cms";
 import Inspector, { COMPONENTS, type Selection } from "@/components/console/builder/Inspector";
+import type { Own, SavedLayout } from "@/components/console/builder/MyLayouts";
 import Layers from "@/components/console/builder/Layers";
 import Versions from "@/components/console/builder/Versions";
 import { useDesign } from "@/components/console/builder/useDesign";
+import { SELECTOR } from "@/components/console/builder/outline";
 import { Resizer, Segmented, Tabs, cx, useWidth } from "@/components/console/builder/ui";
 import { Pick, type Catalog } from "@/components/console/builder/fields";
 import { useApi } from "@/lib/api";
 import type { Section } from "@/lib/spec";
 
-// where each component is found on the preview page
-const SELECTOR: Record<string, string> = { announcement: ".an", header: ".hd", heading: ".sh", button: ".sf-btn", card: ".pc", productList: ".pl", productPage: ".pdp", shop: ".shop", cart: ".cart-page", footer: ".ft", input: "input" };
 
 const touch = "max-lg:h-10 max-lg:w-10"; // big enough for a finger
 
@@ -26,14 +27,17 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
   const design = useDesign(slug);
   const { spec, change, preview, remote } = design;
   const catalog = useApi<Catalog>("/platform/design").data;
+  const saved = useApi<{ layouts: SavedLayout[] }>("/platform/layouts");
   const [mode, setMode] = useState("design");
   const [left, setLeft] = useState("layers");
   const [area, setArea] = useState("page"); // content: "page" is the page shown, anything else a part of every page
   const [openId, setOpenId] = useState<string>(); // content: the section whose words are open
-  const [page, setPage] = useState("");
+  const router = useRouter();
+  const start = useSearchParams(); // coming back from making a layout: the same part is open again
+  const [page, setPage] = useState(start.get("page") ?? "");
   const [view, setView] = useState("page"); // which panel a small screen shows
   const [editing, setEditing] = useState(true);
-  const [selection, setSelection] = useState<Selection>({ kind: "theme" });
+  const [selection, setSelection] = useState<Selection>(() => { const id = start.get("section"), part = start.get("part"); return id ? { kind: "section", id } : part && COMPONENTS[part] ? { kind: "component", key: part } : { kind: "theme" }; });
   const [versions, setVersions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -59,6 +63,20 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
     if (ok && made.page) goTo(`/pages/${made.page}`);
     if (ok && made.section) { if (mode === "content") setOpenId(made.section); else setSelection({ kind: "section", id: made.section }); }
     return ok;
+  };
+  // layouts the merchant described; they are kept for all of their storefronts
+  const own: Own = {
+    list: saved.data?.layouts ?? [],
+    // our last change is saved first, because that page works from the saved draft
+    open: async (on, from) => { await design.flush(); router.push(`/storefronts/${slug}/design/layout?${new URLSearchParams({ ...on, page, ...(from && { from }) })}`); },
+    use: (l, on) => {
+      if (!spec) return;
+      const pickIt = (s: Section) => (s.id === on.section ? { ...s, variant: l.data.base, mine: l.id } : s);
+      const next = { ...spec, custom: { ...spec.custom, [l.id]: l.data } };
+      change(on.part ? { ...next, layout: { ...spec.layout, [on.part]: l.data.base }, mine: { ...spec.mine, [on.part]: l.id } }
+        : { ...next, sections: spec.sections.map(pickIt), pages: spec.pages.map((p) => ({ ...p, sections: p.sections.map(pickIt) })) });
+    },
+    remove: async (id) => { try { await api(`/platform/layouts/${id}`, { method: "DELETE" }); await saved.reload(); } catch (e) { setErr((e as Error).message); } },
   };
   async function publish() {
     if (await prompt({ title: "Publish your changes?", description: "Shoppers will see your draft right away.", confirmText: "Publish", cancelText: "Not yet", variant: "confirmation" })) run(() => post("publish", {}));
@@ -158,7 +176,7 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
             <div inert={busy}>
               {mode === "design" ? (
                 <Inspector spec={spec} change={change} catalog={catalog} slug={slug} selection={selection} select={setSelection} section={section}
-                  editSection={(s) => sections && setSections(sections.map((o) => (o.id === s.id ? s : o)))} shuffle={shuffle} applyStyle={applyStyle} applyTemplate={applyTemplate} write={write}
+                  editSection={(s) => sections && setSections(sections.map((o) => (o.id === s.id ? s : o)))} shuffle={shuffle} applyStyle={applyStyle} applyTemplate={applyTemplate} write={write} own={own}
                   openContent={(a) => { setMode("content"); setLeft("layers"); setArea(a); setOpenId(undefined); setView("props"); }} />
               ) : (
                 <CmsPanel key={area} write={write} spec={spec} change={change} catalog={catalog} slug={slug} page={page} area={area} openId={openId} setOpenId={setOpenId}

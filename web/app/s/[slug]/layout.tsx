@@ -14,6 +14,7 @@ import Link from "next/link";
 import Extras from "@/components/sf/Extras";
 import { loadCollections, loadStoreOrNull } from "@/lib/ctx";
 import { fontHref, styleSheet, tokens } from "@/lib/style";
+import { MineProvider } from "@/components/sf/Mine";
 import Header from "@/components/sf/Header";
 import Footer from "@/components/sf/Footer";
 import ContrastGuard from "@/components/sf/ContrastGuard";
@@ -39,6 +40,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const collections = await loadCollections(slug);
   const links = spec.nav.length ? spec.nav : [{ label: "Shop", href: "/products" }, { label: "Collections", href: "/collections" }];
   const nav = links.flatMap((n) => { const href = resolveHref(base, n.href, collections, spec.pages); return href ? [{ label: n.label, href }] : []; });
+  const made = (part: string) => { const id = spec.mine?.[part], layout = id ? spec.custom?.[id] : undefined; return id && layout ? { id, base: spec.layout[part], layout } : null; };
   const font = fontHref(spec.theme);
   const css = styleSheet(spec);
   const more = spec.site.announcementHref ? resolveHref(base, spec.site.announcementHref, collections, spec.pages) : null;
@@ -50,9 +52,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
       {font && <link rel="stylesheet" href={font} />}
       {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
       {spec.announcement && <div className="an" data-v={spec.layout.announcement}><span>{more ? <Link href={more}>{spec.announcement}</Link> : spec.announcement}</span>{marquee && <span aria-hidden="true">{spec.announcement}</span>}</div>}
-      <Header slug={slug} name={spec.name} brand={spec.brand} variant={spec.layout.header} nav={nav} collections={collections} />
-      <main>{children}</main>
-      <Footer slug={slug} spec={spec} collections={collections} regions={store.regions} region={store.region_id} />
+      <Header slug={slug} name={spec.name} brand={spec.brand} variant={spec.layout.header} tree={made("header")?.layout.tree} nav={nav} collections={collections} />
+      <main><MineProvider value={made("card")}>{children}</MineProvider></main>
+      <Footer slug={slug} spec={spec} collections={collections} regions={store.regions} region={store.region_id} tree={made("footer")?.layout.tree} />
       <Extras slug={slug} site={spec.site} preview={slug.includes("~")} />
       <ContrastGuard />
     </div>

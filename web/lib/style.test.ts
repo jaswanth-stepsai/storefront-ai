@@ -33,4 +33,8 @@ assert(shot("rgba(255,255,255,.7)").includes("color:#111111"));
 // a site-wide picture leaves the header and coloured areas alone
 const site = styleSheet({ theme, styles: { page: { base: { "background-image": 'url("https://x.test/a.jpg")' } } } });
 assert(site.startsWith('.sf{background-image:url("https://x.test/a.jpg")}.sf main{color:#ffffff'), site);
+// a layout made on request styles only its own section, with its own class names
+const made = styleSheet({ theme, styles: {}, custom: { cl_a: { name: "x", of: "hero", base: "split", rules: [{ on: ".hero-copy > h1", base: { "font-size": "80px" }, mobile: { "font-size": "30px" } }] }, cl_b: { name: "y", of: "card", base: "classic", tree: [], rules: [{ on: ".pic:hover", base: { opacity: "1" } }, { on: "}x", base: { color: "red" } }] } } });
+assert(made.includes('.sf [data-mine="cl_a"] .hero-copy > h1{font-size:80px !important}@media (max-width:820px){'), made);
+assert(made.includes(".sf .pc[data-mine] .m-pic:hover{opacity:1 !important}") && !made.includes("}x"), made);
 console.log("style engine ok");

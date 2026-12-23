@@ -1,4 +1,4 @@
-import { llmJson, newSession, type Msg } from "./llm";
+import { llmLoop, newSession, type Msg } from "./llm";
 import { LANGUAGES, PRESETS, VOICES, presetById, suggestTemplates, templateById, type Template } from "./catalog";
 import { DESIGN_GUIDE, LABELS, PAGES_GUIDE, SECTION_GUIDE, STYLE_GUIDE, applyPreset, normalizeProducts, normalizeSpec, shuffle, type ProductInput, type Section, type Spec } from "./spec";
 
@@ -12,19 +12,7 @@ const SYSTEM = `You are the design engine of a store builder. A merchant describ
 
 export type Generated = { message: string; spec: Spec; products: ProductInput[]; collections: string[] };
 
-async function ask<T>(messages: Msg[], session: string, parse: (raw: Record<string, unknown>) => T): Promise<T> {
-  let lastError = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const msgs: Msg[] = lastError ? [...messages, { role: "user", content: `Your previous reply was invalid: ${lastError}. Reply again with the corrected JSON object only.` }] : messages;
-    try {
-      return parse((await llmJson(msgs, session)) as Record<string, unknown>);
-    } catch (e) {
-      lastError = (e as Error).message;
-      if (/AI service returned/.test(lastError)) throw e;
-    }
-  }
-  throw new Error("The AI could not produce a valid design. Please try again or rephrase.");
-}
+const ask = <T>(messages: Msg[], session: string, parse: (raw: Record<string, unknown>) => T) => llmLoop(messages, parse, session);
 
 const names = (raw: unknown) => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, 6) : []);
 
@@ -90,7 +78,7 @@ export function editStore(spec: Spec, history: { role: string; content: string }
   return ask(
     [
       { role: "system", content: `${SYSTEM}\nYou are editing an existing store. The spec format is:\n${DESIGN_GUIDE}\n${STYLE_GUIDE}\nPage format: {"slug","title","sections":[...]} in spec.pages. Keep every section "id".` },
-      { role: "user", content: `Current store spec:\n${JSON.stringify(spec)}` },
+      { role: "user", content: `Current store spec:\n${JSON.stringify({ ...spec, custom: undefined })}` },
       ...past,
       {
         role: "user",
@@ -111,7 +99,7 @@ export function editStore(spec: Spec, history: { role: string; content: string }
 const about = (spec: Spec) => `Store: ${spec.name}. ${spec.tagline}\nHome page: ${spec.sections.map((s) => `${s.type}${"title" in s && s.title ? ` "${s.title}"` : ""}`).join(", ")}.\nPages: ${spec.pages.map((p) => p.slug).join(", ") || "none"}.`;
 const writer = (spec: Spec) => `${SYSTEM}\nYou are working on one part of an existing store.\n${SECTION_GUIDE}\n${about(spec)}${wishesText({ language: spec.site.lang })}`;
 // runs one section through the same checks as a whole design
-const cleanSection = (raw: unknown): Section => normalizeSpec({ sections: [raw] }).sections[0];
+const cleanSection = (raw: unknown, custom?: Spec["custom"]): Section => normalizeSpec({ sections: [raw], custom }).sections[0];
 const said = (raw: Record<string, unknown>, fallback: string) => (typeof raw.message === "string" && raw.message.trim() ? raw.message : fallback);
 
 export function writeSection(spec: Spec, request: string, current?: Section) {
@@ -119,7 +107,7 @@ export function writeSection(spec: Spec, request: string, current?: Section) {
     ? `Current section:\n${JSON.stringify(current)}\n\nMerchant request: ${request}\n\nReturn {"message": short friendly summary, "section": the FULL updated section}. Keep whatever the merchant did not ask to change, including pictures and links.`
     : `Merchant request for a new section: ${request}\n\nReturn {"message": short friendly summary, "section": one section of the type that fits best}.`;
   return ask([{ role: "system", content: writer(spec) }, { role: "user", content: task }], newSession(), (raw) => {
-    const s = cleanSection(current ? { ...current, ...(raw.section as object) } : raw.section);
+    const s = cleanSection(current ? { ...current, ...(raw.section as object) } : raw.section, spec.custom);
     return { message: said(raw, "Done."), section: current ? { ...s, id: current.id } : s };
   });
 }

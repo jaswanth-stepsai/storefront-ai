@@ -5,7 +5,8 @@ import type { Section, Spec } from "@/lib/spec";
 import { ArrowLeft, ChevronRightMini, XMark } from "@medusajs/icons";
 import { HexField } from "./ColorField";
 import { Block, Hint, Row, Segmented, Tabs, cx } from "./ui";
-import { LayoutPicker, TemplatePicker } from "./thumbs";
+import Layouts, { type Own } from "./MyLayouts";
+import { TemplatePicker } from "./thumbs";
 import { AskAi, type Write } from "./Ai";
 import StylePanel, { BackgroundPicture } from "./StylePanel";
 import { contentOf } from "./sections";
@@ -46,7 +47,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 type Props = {
   spec: Spec; change: (s: Spec) => void; catalog: Catalog; slug: string; selection: Selection; select: (s: Selection) => void;
-  section?: Section; editSection: (s: Section) => void; shuffle: (what: string) => void; applyStyle: (preset: string, layouts: boolean) => void; applyTemplate: (id: string) => void; write: Write; openContent: (where: string) => void;
+  section?: Section; editSection: (s: Section) => void; shuffle: (what: string) => void; applyStyle: (preset: string, layouts: boolean) => void; applyTemplate: (id: string) => void; write: Write; own: Own; openContent: (where: string) => void;
 };
 
 const iconButton = "-mr-1.5 rounded p-1.5 text-ui-fg-muted hover:bg-ui-bg-base-hover hover:text-ui-fg-base";
@@ -141,7 +142,7 @@ function StylesRoom({ spec, catalog, applyStyle, shuffle, back }: Props & { back
   );
 }
 
-function SectionPanel({ spec, change, catalog, slug, section, editSection, shuffle, select, write }: Props & { section: Section }) {
+function SectionPanel({ spec, change, catalog, slug, section, editSection, shuffle, select, write, own }: Props & { section: Section }) {
   const [tab, setTab] = useState("content");
   const [target, setTarget] = useState(`section:${section.id}`);
   const info = catalog.sections[section.type];
@@ -158,9 +159,8 @@ function SectionPanel({ spec, change, catalog, slug, section, editSection, shuff
       )}
       {tab === "layout" && info && (
         <>
-          <Block title="Choose a layout" fixed action={<button type="button" className="text-xs text-ui-fg-interactive" onClick={() => shuffle(section.id)}>Surprise me</button>}>
-            <LayoutPicker kind={section.type} value={section.variant} variants={info.variants} onChange={(variant) => edit({ variant })} />
-          </Block>
+          <Layouts key={section.id} kind={section.type} value={section.variant} variants={info.variants} mine={section.mine} spec={spec} own={own} on={{ section: section.id }} onChange={(variant) => edit({ variant, mine: undefined })}
+            action={<button type="button" className="text-xs text-ui-fg-interactive" onClick={() => shuffle(section.id)}>Surprise me</button>} />
           {Object.entries(SETTINGS).map(([title, keys]) => <Block key={title} title={title} open={keys.some((k) => section[k])}>{keys.map(setting)}</Block>)}
           <Block title="Visibility and movement" open={!!(section.show || section.anim || section.from || section.until)}>
             <Row label="Show on"><Segmented label="Show on" value={section.show ?? ""} options={[["", "All"], ["desktop", "Computer"], ["mobile", "Phone"]]} onChange={(show) => edit({ show: show || undefined })} /></Row>
@@ -178,7 +178,7 @@ function SectionPanel({ spec, change, catalog, slug, section, editSection, shuff
   );
 }
 
-function ComponentPanel({ spec, change, slug, catalog, select, openContent, name, part }: Props & { name: string; part?: string }) {
+function ComponentPanel({ spec, change, slug, catalog, select, openContent, own, name, part }: Props & { name: string; part?: string }) {
   const c = COMPONENTS[name];
   const layout = c.layout ? catalog.layouts[c.layout] : undefined;
   const [tab, setTab] = useState(layout ? (part ? "style" : "layout") : "style");
@@ -191,7 +191,7 @@ function ComponentPanel({ spec, change, slug, catalog, select, openContent, name
       {name === "announcement" && <div className="border-b border-ui-border-base p-4"><Textarea rows={2} aria-label="Announcement text" placeholder="Leave empty to hide the bar" value={spec.announcement} onChange={(e) => change({ ...spec, announcement: e.target.value })} /></div>}
       {content && <div className="border-b border-ui-border-base p-4"><Button type="button" size="small" variant="secondary" className="w-full" onClick={() => openContent(content[0])}>{content[1]}</Button></div>}
       {layout && c.style && <Tabs label="What to change" value={tab} options={[["layout", "Layout"], ["style", "Style"]]} onChange={setTab} />}
-      {tab === "layout" && layout && <Block title="Choose a layout" fixed><LayoutPicker kind={c.layout!} value={spec.layout[c.layout!]} variants={layout.variants} onChange={(v) => change({ ...spec, layout: { ...spec.layout, [c.layout!]: v } })} /></Block>}
+      {tab === "layout" && layout && <Layouts key={name} kind={c.layout!} value={spec.layout[c.layout!]} variants={layout.variants} mine={spec.mine?.[c.layout!]} spec={spec} own={own} on={{ part: c.layout! }} onChange={(v) => { const { [c.layout!]: _, ...mine } = spec.mine ?? {}; change({ ...spec, mine, layout: { ...spec.layout, [c.layout!]: v } }); }} />}
       {(tab === "layout" || !layout) && catalog.options[name] && (
         <Block title="Options" fixed>
           {catalog.options[name].map(({ key, label, choices }) => <Row key={key} label={label}><Pick label={label} value={spec.options[key] ?? choices[0][0]} options={choices} onChange={(v) => { const { [key]: _, ...rest } = spec.options; change({ ...spec, options: v === choices[0][0] ? rest : { ...rest, [key]: v } }); }} /></Row>)}

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { FONTS, FONT_PAIRS, ICONS, LAYOUTS, OPTIONS, PALETTES, PRESETS, SECTIONS, SECTION_OPTIONS, START, TEMPLATES, suggestTemplates } from "../src/generation/catalog";
+import { normalizeCustom, partOf, problems, type Node } from "../src/generation/custom";
 import { composeDesign } from "../src/generation/generate";
 import { applyPreset, applyTemplate, normalizeSpec, safeValue, shuffle, starts } from "../src/generation/spec";
 import { imageType } from "../src/platform/media";
@@ -104,4 +105,47 @@ assert.deepEqual(normalizeSpec({ ...set, site: undefined }, set).site, set.site)
 
 assert.equal(imageType(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>")), null);
 assert.equal(imageType(Buffer.from("89504e470d0a1a0a0000000d", "hex")), "image/png");
+// ---------- layouts made on request ----------
+// a layout that shows everything a part has is accepted for every part that can be built, and stays as it was after another check
+const showAll = (of: string): Node[] => {
+  const p = partOf(of)!, covered = Object.entries(p.covers).filter(([b]) => b in p.blocks).flatMap(([, f]) => f);
+  return [
+    ...p.fields.filter((f) => !covered.includes(f) && !/href|image|picture/i.test(f)).map((f) => ({ tag: "p", class: "word", text: `{${f}}` })),
+    ...(p.fields.includes("ctaLabel") ? [{ use: "button", text: "{ctaLabel}", href: "{ctaHref}" }] : []), ...(of === "card" ? [{ img: "{image}" }] : []),
+    ...Object.entries(p.lists).map(([l, f]) => ({ each: l, class: "entry", kids: f.filter((x) => !/href|image/i.test(x)).map((x) => ({ text: `{item.${x}}` })) })),
+    ...Object.keys(p.blocks).filter((b) => !["button", "icon", "productCard", "slides"].includes(b)).map((use) => ({ use })),
+  ];
+};
+for (const of of [...Object.keys(SECTIONS), ...Object.keys(LAYOUTS)]) {
+  if (!partOf(of)!.build) continue;
+  const raw = { of, name: "All", tree: showAll(of), rules: [] }, c = normalizeCustom(raw)!;
+  assert.deepEqual(problems(c, raw, ""), [], of);
+  assert.deepEqual(normalizeCustom(JSON.parse(JSON.stringify(c))), c, of);
+}
+const bad = (tree: unknown[], rules: unknown[] = [], of = "quote") => { const raw = { of, tree, rules }; return problems(normalizeCustom(raw)!, raw, "").join(" | "); };
+const quote = [{ class: "a", text: "{text}" }, { text: "{name}, {role}" }];
+assert.equal(bad(quote, [{ on: ".a", base: { width: "50%" } }]), "");
+assert.match(bad([{ text: "{text}" }]), /\{name\} is not shown/);
+assert.match(bad([...quote, { text: "Buy now" }]), /fixed words/);
+assert.match(bad([...quote, { text: "{secret}" }]), /does not exist/);
+assert.match(bad(quote, [{ on: ".gone", base: { width: "50%" } }]), /no node has that class/);
+assert.match(bad(quote, [{ on: ".a", base: { "grid-template-columns": "1fr 1fr" } }]), /for phones/);
+assert.match(bad([{ text: "{title}" }], [], "newsletter"), /"signup" is missing/);
+// styling can only point at what is on the page
+const restyled = { of: "hero", base: "split", rules: [{ on: ".hero-copy h1", base: { "font-size": "80px" } }, { on: ".nothing", base: { width: "50%" } }] };
+assert.deepEqual(problems(normalizeCustom(restyled)!, restyled, "section.sx\n div.hero\n  div.hero-copy\n   h1"), ['there is no ".nothing" in this part']);
+assert.match(problems(normalizeCustom({ ...restyled, rules: [{ on: ".sx h1", base: { width: "50%" } }] })!, {}, "section.sx\n h1")[0], /is the part itself/);
+// a layout is only the outline: looks are left to the Style panel and the site design
+assert.deepEqual(normalizeCustom({ of: "hero", rules: [{ on: "h1", base: { "font-size": "80px", color: "red", "border-radius": "9px", "background-image": "none", "font-family": "Inter", "box-shadow": "none" }, hover: { color: "blue" } }] })!.rules, [{ on: "h1", base: { "font-size": "80px" } }]);
+assert.match(bad(quote, [{ on: ".a", base: { color: "red" } }]), /no colors/);
+// nothing that could run or reach outside survives
+const evil = normalizeCustom({ of: "quote", tree: [{ tag: "script", text: "{text}", onclick: "x()", class: 'a" onload="x' }, { tag: "iframe" }, { use: "eval" }], rules: [{ on: "a}</style>", base: { color: "red" } }, { on: ".a", base: { content: "url(https://evil.test/x)", width: "9px;}" } }] })!;
+assert(!/script|iframe|onclick|onload|eval|evil|style/.test(JSON.stringify(evil)), JSON.stringify(evil));
+assert.equal(normalizeCustom({ of: "divider", tree: [{ tag: "p" }] }), null);
+// a design keeps a copy only of layouts it uses, and choosing another layout lets go of them
+const kept = normalizeSpec({ sections: [{ type: "quote", text: "Hi", mine: "cl_abcdef1" }, { type: "hero", mine: "cl_abcdef1" }], custom: { cl_abcdef1: { of: "quote", tree: quote }, cl_abcdef2: { of: "card", rules: [{ on: "", base: { width: "50%" } }] } }, mine: { card: "cl_abcdef2", header: "cl_abcdef2" } });
+assert.deepEqual([kept.sections[0].mine, kept.sections[1].mine, kept.mine, Object.keys(kept.custom)], ["cl_abcdef1", undefined, { card: "cl_abcdef2" }, ["cl_abcdef1", "cl_abcdef2"]]);
+assert.deepEqual(normalizeSpec(shuffle(kept, "all")).custom, {});
+assert.deepEqual(Object.keys(normalizeSpec({ ...kept, custom: undefined }, kept).custom), Object.keys(kept.custom));
+
 console.log("design engine ok");

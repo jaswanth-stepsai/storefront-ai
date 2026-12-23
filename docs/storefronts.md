@@ -26,6 +26,7 @@ The user decides which storefront connects to which store.
 - The brief picks a few fitting templates; the model chooses one and writes the words. The template decides the style and the home page layouts; the rest is drawn from the catalog, so two stores rarely match. The merchant can also choose the template, style, tone of voice and language, or start without AI.
 - One part at a time: `POST /platform/storefronts/:slug/write` with `{section, request}` changes a section, `{request}` adds one, `{kind: "page", request}` writes a page.
 - Section types, layouts, styles, templates, color sets, font pairs and options are listed in `backend/src/generation/catalog.ts`; each has at least 10 layouts. A new layout is one catalog entry plus its CSS in `web/app/s/[slug]/styles/` and a drawing in `web/components/console/builder/thumbs.tsx`; `tests/design.test.ts` fails when the CSS is missing.
+- Layouts on request (decision 0018): `POST /platform/storefronts/:slug/layout` with `{section or part, talk, from, outline}` is one round and returns an id to preview at `/s/<preview>~<id>`; `POST /platform/layouts` with `{id, name, replace?, use?}` saves it; `GET /platform/layouts` lists the account's own.
 - Provider: any OpenAI-compatible API via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_HEADERS`, `LLM_SESSION_HEADER`.
 
 ## Rendering
@@ -41,6 +42,7 @@ Overview, **Design** (the builder), **Inbox**, **Settings**. The builder is full
 - **Top bar:** Back, Design or Content, page, Edit or Try it, undo, redo, View live, Drafts and history, Discard, Publish.
 - **Preview:** Desktop, Tablet, Phone or any width in pixels; zoom out, 100%, zoom in, Fit.
 - **Design:** layers and Ask AI on the left, preview in the middle, properties on the right (site styles, or the clicked section or component: words, layout, style). Both panels resize.
+- **Create a layout** (in a section's or component's Layout tab) opens a full-screen page: conversation on the left, the real page on the right, every version one click away, then "Save and use" or "Save only".
 - **Content:** same three panels as Design. Left: pages, store pages, parts on every page, reach and visitors. Right: the words for whatever is chosen, or clicked on the page. The open section stays open when switching between Design and Content.
 - **Pictures:** any section, component or the whole site can have a background picture with a shade, size, focus and fixed scrolling.
 - **Sections** can show on computers or phones only and appear with movement. Types include slideshow, video, countdown, map and divider.
@@ -51,4 +53,4 @@ Tracking loads only on the live site and, with the cookie notice on, only after 
 Changes stay in a draft until published (decision 0016).
 
 ## Checks
-`node -r ts-node/register tests/design.test.ts` (in `backend/`), `node --experimental-strip-types lib/style.test.ts` (in `web/`), and with the stack up `node backend/tests/design-e2e.mjs` (add `--ai` to include real generation).
+`node -r ts-node/register tests/design.test.ts` (in `backend/`), `node --experimental-strip-types lib/style.test.ts` (in `web/`), and with the stack up `node backend/tests/design-e2e.mjs` and `node backend/tests/layouts.mjs` (add `--ai` to include real generation).

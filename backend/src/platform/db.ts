@@ -41,6 +41,13 @@ ALTER TABLE storefront_media ALTER COLUMN bytes DROP NOT NULL;
 ALTER TABLE storefront_media ADD COLUMN IF NOT EXISTS file_key text;
 ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS rev integer NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS storefront_versions_by_storefront ON storefront_versions (storefront_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS design_layouts (
+  id text PRIMARY KEY, owner_id text NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, part text NOT NULL,
+  name text NOT NULL, request text NOT NULL, data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE design_layouts ADD COLUMN IF NOT EXISTS saved boolean NOT NULL DEFAULT false;
+ALTER TABLE design_layouts ADD COLUMN IF NOT EXISTS storefront_id text REFERENCES storefronts(id) ON DELETE SET NULL;
+ALTER TABLE design_layouts ADD COLUMN IF NOT EXISTS target jsonb NOT NULL DEFAULT '{}';
+CREATE INDEX IF NOT EXISTS design_layouts_by_owner ON design_layouts (owner_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS chat_messages (
   id text PRIMARY KEY, storefront_id text NOT NULL REFERENCES storefronts(id) ON DELETE CASCADE,
   role text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

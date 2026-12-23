@@ -111,9 +111,25 @@ function onPicture(d: Decls): Decls {
 const block = (sel: string, d: Decls | undefined, vars: Record<string, string>) =>
   d ? `${sel}{${Object.entries(paired(fixed(d), vars)).filter(([k, v]) => !/[<{};]/.test(k + v)).map(([k, v]) => `${k}:${v} !important`).join(";")}}` : "";
 
-export function styleSheet(spec: Pick<Spec, "styles" | "theme">): string {
+// Where a layout made on request applies: its section, or every place its component is.
+const PARTS: Record<string, string> = { card: ".pc[data-mine]", productPage: ".pdp", header: ".hd", footer: ".ft", button: ".sf-btn", heading: ".sh", announcement: ".an", shop: ".shop", cart: ".cart-page", productList: ".pl" };
+function madeCss(spec: Pick<Spec, "custom">, vars: Record<string, string>): string {
+  return Object.entries(spec.custom ?? {}).map(([id, c]) => {
+    const root = `.sf ${PARTS[c.of] ?? `[data-mine="${id}"]`}`;
+    return c.rules.map((r) => {
+      const on = c.tree ? r.on.replace(/\.(?=[a-zA-Z])/g, ".m-") : r.on;
+      const sel = /[{},;@<]/.test(on) ? null : on.startsWith(":") ? root + on : `${root}${on && ` ${on}`}`;
+      if (!sel) return "";
+      const mobile = block(sel, r.mobile, vars);
+      return block(sel, r.base, vars) + (sel.includes("::") ? "" : block(`${sel}:hover`, r.hover, vars)) + (mobile && `@media (max-width:820px){${mobile}}`);
+    }).join("");
+  }).join("");
+}
+
+export function styleSheet(spec: Pick<Spec, "styles" | "theme" | "custom">): string {
   const vars = tokens(spec.theme);
-  return Object.entries(spec.styles ?? {}).map(([target, s]) => {
+  // the merchant's own fine styling comes last, so it wins
+  return madeCss(spec, vars) + Object.entries(spec.styles ?? {}).map(([target, s]) => {
     const sel = selector(target);
     if (!sel) return "";
     const mobile = block(sel, s.mobile, vars);

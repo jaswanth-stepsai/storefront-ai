@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { CUSTOM_ID, normalizeCustom, readFieldsFrom, type Custom } from "./custom";
+import { decls, type Decls } from "./declarations";
 import { FONTS, ICONS, LANGUAGES, LAYOUTS, OPTIONS, SCALES, SECTIONS, SECTION_OPTIONS, START, TONES, pickVariant, presetById, templateById, type LayoutKey } from "./catalog";
 
 const hex = (d: string) => z.string().regex(/^#[0-9a-fA-F]{6}$/).catch(d);
@@ -52,7 +54,7 @@ const Locations = z.object({ type: z.literal("locations"), title: str(), subtitl
 const Divider = z.object({ type: z.literal("divider"), size: oneOf(["s", "m", "l"], "m") });
 
 export const Section = z.discriminatedUnion("type", [Steps, Timeline, Team, Pricing, Table, Tabs, BeforeAfter, Ticker, Quote, Lookbook, Promos, Locations, Slideshow, Video, MapSec, Countdown, Divider, Hero, Products, Featured, Collections, Features, ImageText, Testimonials, Stats, Gallery, Logos, Banner, Faq, TextSec, Newsletter, Contact]);
-export type Section = z.infer<typeof Section> & { id: string; variant: string; tone: string; hidden?: boolean; anchor?: string; from?: string; until?: string } & { [K in keyof typeof SECTION_OPTIONS]?: string };
+export type Section = z.infer<typeof Section> & { id: string; variant: string; tone: string; hidden?: boolean; anchor?: string; from?: string; until?: string; mine?: string } & { [K in keyof typeof SECTION_OPTIONS]?: string };
 
 export const Theme = z.object({
   preset: str(),
@@ -65,26 +67,11 @@ export const Theme = z.object({
 });
 export type Theme = z.infer<typeof Theme>;
 
+export { safeValue, type Decls } from "./declarations";
+
 // ---------- micro styles: any CSS property on any component, part or section ----------
-export type Decls = Record<string, string>;
 export type Style = { base?: Decls; hover?: Decls; mobile?: Decls };
 const TARGET = /^(page|header|announcement|footer|shop|cart|button|heading|productCard|productList|productPage|input|section:[a-z0-9]{1,12})(\.[a-z]{1,12})?$/;
-export function safeValue(v: unknown): string | null {
-  const s = typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
-  if (!s || s.length > 600 || /[;{}<>\\@]|\/\*|expression\s*\(|javascript:/i.test(s)) return null;
-  // pictures: quoted https addresses, or our own uploads on a developer machine
-  const rest = s.replace(/url\("(https:\/\/[^"()\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/public\/media\/[a-z0-9_-]+)"\)/gi, "");
-  return /url\s*\(|image-set|src\s*\(/i.test(rest) ? null : s;
-}
-function decls(raw: unknown): Decls | undefined {
-  if (!raw || typeof raw !== "object") return;
-  const out: Decls = {};
-  for (const [k, v] of Object.entries(raw).slice(0, 60)) {
-    const value = safeValue(v);
-    if (/^-{0,2}[a-z][a-z0-9-]{1,40}$/.test(k) && k !== "behavior" && value) out[k] = value;
-  }
-  return Object.keys(out).length ? out : undefined;
-}
 export function normalizeStyles(raw: unknown): Record<string, Style> {
   const out: Record<string, Style> = {};
   if (!raw || typeof raw !== "object") return out;
@@ -134,6 +121,7 @@ export type Spec = {
   site: Site;
   sections: Section[]; pages: { slug: string; title: string; description: string; sections: Section[] }[];
   footer: { text: string; columns: { title: string; links: { label: string; href: string }[] }[] };
+  mine: Partial<Record<LayoutKey, string>>; custom: Record<string, Custom>; // layouts made on request: which component uses which, and a copy of each one in use
 };
 
 // Words on the storefront that are not tied to a section. The CMS can change any of them.
@@ -167,7 +155,7 @@ function sectionExtras(o: Record<string, unknown>) {
   return out;
 }
 
-function sectionsOf(list: unknown[], seen: Set<string>): Section[] {
+function sectionsOf(list: unknown[], seen: Set<string>, custom: Record<string, Custom>): Section[] {
   const out: Section[] = [];
   for (const raw of list.slice(0, 40)) {
     const r = Section.safeParse(raw);
@@ -181,7 +169,7 @@ function sectionsOf(list: unknown[], seen: Set<string>): Section[] {
     seen.add(id);
     out.push({
       ...r.data, id, variant: variant ?? SECTIONS[r.data.type].variants[0][0], tone: TONES.includes(o.tone as never) ? (o.tone as string) : "page", ...(o.hidden === true && { hidden: true }),
-      ...sectionExtras(o),
+      ...sectionExtras(o), ...(typeof o.mine === "string" && custom[o.mine]?.of === r.data.type && { mine: o.mine }),
     } as Section);
   }
   return out;
@@ -197,31 +185,37 @@ export function normalizeSpec(raw: unknown, previous?: Partial<Spec>): Spec {
   const t = { ...(o.theme ?? {}) };
   if (t.font && !t.bodyFont) t.bodyFont = t.headingFont = OLD_FONT[t.font];
   const base = SpecShape.parse({ ...o, theme: t, brand: o.brand ?? previous?.brand, sections: Array.isArray(o.sections) ? o.sections : [] });
+  const all: Record<string, Custom> = {};
+  for (const [id, raw] of Object.entries(o.custom ?? previous?.custom ?? {}).slice(0, 80)) { const c = CUSTOM_ID.test(id) && normalizeCustom(raw); if (c) all[id] = c; }
   const seen = new Set<string>();
-  const sections = sectionsOf(base.sections, seen);
+  const sections = sectionsOf(base.sections, seen, all);
   if (!sections.length) throw new Error("The design had no valid sections");
   const pages: Spec["pages"] = [];
   for (const p of Array.isArray(o.pages) ? o.pages.slice(0, 40) : previous?.pages ?? []) {
     const pr = Page.safeParse(p);
     if (!pr.success || pages.some((x) => x.slug === pr.data.slug)) continue;
-    pages.push({ slug: pr.data.slug, title: pr.data.title || pr.data.slug, description: pr.data.description, sections: sectionsOf(pr.data.sections, seen) });
+    pages.push({ slug: pr.data.slug, title: pr.data.title || pr.data.slug, description: pr.data.description, sections: sectionsOf(pr.data.sections, seen, all) });
   }
   const chosen = { ...previous?.layout, ...OLD_TEMPLATE[o.theme?.template], ...(o.layout ?? {}) } as Record<string, unknown>;
   const layout = Object.fromEntries(Object.entries(LAYOUTS).map(([k, c]) => [k, c.variants.some((x) => x[0] === chosen[k]) ? chosen[k] : c.variants[0][0]])) as Spec["layout"];
+  const mine = Object.fromEntries(Object.entries(o.mine ?? previous?.mine ?? {}).filter(([k, id]) => k in LAYOUTS && all[id as string]?.of === k)) as Spec["mine"];
+  const inUse = new Set([...Object.values(mine), ...[...sections, ...pages.flatMap((p) => p.sections)].map((x) => x.mine)]);
   return {
+    mine, custom: Object.fromEntries(Object.entries(all).filter(([id]) => inUse.has(id))),
     name: base.name, tagline: base.tagline, announcement: base.announcement, theme: base.theme, brand: base.brand, layout,
     styles: normalizeStyles(o.styles ?? previous?.styles), labels: labelsOf(o.labels ?? previous?.labels), options: optionsOf(o.options ?? previous?.options),
     nav: base.nav, sections, pages, footer: base.footer, site: Site.parse(o.site ?? previous?.site ?? {}),
   };
 }
 
+const letGo = ({ mine: _, ...s }: Section) => s as Section; // a built-in layout takes over from one made on request
 // New layouts for the whole site or one component. Words, pages, colors and custom styles stay as they are.
 export function shuffle(spec: Spec, what: string, rand: () => number = Math.random): Spec {
   const preset = presetById(spec.theme.preset);
   const layout = { ...spec.layout };
   for (const [k, c] of Object.entries(LAYOUTS)) if (what === "all" || what === k) layout[k as LayoutKey] = pickVariant(preset, k, c.variants, rand);
-  const re = (s: Section): Section => (what === "all" || what === s.id ? { ...s, variant: pickVariant(preset, s.type, SECTIONS[s.type].variants, rand) } : s);
-  return { ...spec, layout, sections: spec.sections.map(re), pages: spec.pages.map((p) => ({ ...p, sections: p.sections.map(re) })) };
+  const re = (s: Section): Section => (what === "all" || what === s.id ? { ...letGo(s), variant: pickVariant(preset, s.type, SECTIONS[s.type].variants, rand) } : s);
+  return { ...spec, layout, mine: Object.fromEntries(Object.entries(spec.mine).filter(([k]) => what !== "all" && k !== what)), sections: spec.sections.map(re), pages: spec.pages.map((p) => ({ ...p, sections: p.sections.map(re) })) };
 }
 
 // A ready-made style: colors, type and shape. Layouts move only when asked, and then the same way every time.
@@ -231,9 +225,9 @@ export function applyPreset(spec: Spec, id: string, withLayouts = false): Spec {
   const next = { ...spec, theme: Theme.parse({ ...spec.theme, ...preset.theme, preset: preset.id }) };
   if (!withLayouts) return next;
   const own = (key: string, variants: [string, string][], now: string) => preset.pools[key as LayoutKey]?.find((x) => variants.some((v) => v[0] === x)) ?? now;
-  const re = (s: Section) => ({ ...s, variant: own(s.type, SECTIONS[s.type].variants, s.variant) });
+  const re = (s: Section) => ({ ...letGo(s), variant: own(s.type, SECTIONS[s.type].variants, s.variant) });
   return {
-    ...next, layout: Object.fromEntries(Object.entries(LAYOUTS).map(([k, c]) => [k, own(k, c.variants, spec.layout[k as LayoutKey])])) as Spec["layout"],
+    ...next, mine: {}, layout: Object.fromEntries(Object.entries(LAYOUTS).map(([k, c]) => [k, own(k, c.variants, spec.layout[k as LayoutKey])])) as Spec["layout"],
     sections: next.sections.map(re), pages: next.pages.map((p) => ({ ...p, sections: p.sections.map(re) })),
   };
 }
@@ -250,7 +244,7 @@ export function applyTemplate(spec: Spec, id: string): Spec {
   const sections = tpl.home.map((slot) => {
     const i = left.findIndex((s) => s.type === slot.type);
     const own = i >= 0 ? left.splice(i, 1)[0] : { ...START[slot.type].content, type: slot.type, id: fresh() };
-    const { hidden: _, ...rest } = own as Section;
+    const { hidden: _, mine: _m, ...rest } = own as Section;
     return { ...rest, variant: slot.variant, tone: slot.tone };
   });
   return normalizeSpec({ ...applyPreset(spec, tpl.preset, true), sections: [...sections, ...left.map((s) => ({ ...s, hidden: true }))].slice(0, 40) }, spec);
@@ -337,6 +331,13 @@ export const STYLE_GUIDE = `Look and layout (edit these only when the merchant a
 - spec.options: switches, only when asked: ${Object.values(OPTIONS).flat().map((o) => `"${o.key}": ${o.choices.map((c) => c[0]).join("|")}`).join("; ")}.
 - spec.labels: fixed words on the site: ${Object.keys(LABELS).join(", ")}.
 - spec.site: seoTitle, seoDescription, social{instagram,facebook,x,youtube,tiktok,pinterest,linkedin} (links), whatsapp (number), backToTop, popup{on,title,text,button}, cookie{on,text}. Never invent links or numbers.
+- "mine" on a section or in spec.mine is a layout made for the merchant. Keep it, unless they ask for another layout of that part: then remove it and set "variant" or spec.layout.
 - spec.pages may be added, changed or removed.`;
 
 export const SECTION_GUIDE = SECTIONS_GUIDE;
+
+// The names of what a merchant can fill in, for each kind of section.
+readFieldsFrom(() => Object.fromEntries(Section.options.map((o) => {
+  const shape = o.shape as Record<string, any>, items = shape.items?.element?.shape;
+  return [shape.type.value ?? shape.type.values?.[0], { fields: Object.keys(shape).filter((k) => k !== "type" && k !== "items"), ...(items && { items: Object.keys(items) }) }];
+})));

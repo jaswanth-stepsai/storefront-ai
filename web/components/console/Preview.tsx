@@ -44,6 +44,7 @@ export default function Preview({ src, editing, rev, selected, onPick }: { src: 
   }
   useEffect(() => mark(true), [selected, editing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shown = useRef("");
   function wire() {
     const doc = frame.current?.contentDocument;
     if (!doc) return;
@@ -60,7 +61,8 @@ export default function Preview({ src, editing, rev, selected, onPick }: { src: 
       live.current.onPick(picked(e.target as Element));
     }, true);
     doc.addEventListener("submit", (e) => { if (live.current.editing) e.preventDefault(); }, true);
-    mark(false);
+    // another page or version: go to the part being worked on; a plain reload stays where it was
+    mark(shown.current !== src); shown.current = src;
   }
 
   const fit = Math.min(1, Math.max(0.1, (size.w - 32) / width));

@@ -16,3 +16,4 @@
 - Sorting and filtering by price reads every price; move to Medusa's index module for shops with many thousands of products.
 - Check provider keys on save (a test call to Stripe/SendGrid/S3).
 - Design engine: dragging inside the preview, per-page header/footer, self-hosted fonts (Google Fonts today).
+- Layouts on request: show the outline while it is being written (streaming); share a layout with the team; new arrangements for the cart and shop pages.

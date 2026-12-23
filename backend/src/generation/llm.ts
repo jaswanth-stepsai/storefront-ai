@@ -18,7 +18,7 @@ export async function llmJson(messages: Msg[], sessionId: string): Promise<unkno
       ...extra,
     },
     body: JSON.stringify({ model: process.env.LLM_MODEL || "deepseek-v4.1-flash", messages, response_format: { type: "json_object" } }),
-    signal: AbortSignal.timeout(150_000),
+    signal: AbortSignal.timeout(120_000),
   });
   if (!res.ok) throw new Error(`The AI service returned an error (${res.status}). Please try again.`);
   const data = await res.json();
@@ -34,4 +34,23 @@ export function parseJson(text: string): unknown {
   throw new Error("The AI reply was not valid JSON");
 }
 
-export const newSession = () => crypto.randomUUID();
+export const newSession = (): string => crypto.randomUUID();
+
+// Asks until "parse" accepts the answer, telling the model what was wrong. "last" is true on the final try.
+export async function llmLoop<T>(messages: Msg[], parse: (raw: Record<string, unknown>, last: boolean) => T, session = newSession(), tries = 3): Promise<T> {
+  let lastError = "";
+  const start = Date.now();
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    const msgs: Msg[] = lastError ? [...messages, { role: "user", content: `Your previous reply was invalid: ${lastError}. Reply again with the corrected JSON object only.` }] : messages;
+    try {
+      return parse((await llmJson(msgs, session)) as Record<string, unknown>, attempt === tries);
+    } catch (e) {
+      lastError = (e as Error).message;
+      if (/AI service returned/.test(lastError)) throw e;
+      // a merchant is waiting: one more try after a stall, not three
+      if (Date.now() - start > 150_000) throw new Error("The AI is taking too long right now. Please try again.");
+      console.warn(`AI answer ${attempt} refused: ${lastError.slice(0, 500)}`);
+    }
+  }
+  throw new Error("The AI could not produce a valid design. Please try again or rephrase.");
+}
