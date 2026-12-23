@@ -1,53 +1,93 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@medusajs/ui";
+import { Segmented } from "./builder/ui";
 
-const DEVICES: [string, number][] = [["Phone", 390], ["Tablet", 768], ["Laptop", 1280]];
-const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5];
+export type Picked = { section?: string; component?: string; part?: string };
+const DEVICES: [string, string][] = [["1440", "Desktop"], ["768", "Tablet"], ["390", "Phone"]];
 
-// A live view of the storefront. Drag the right edge (or pick a device) to change the page width, and zoom to see it at real size.
-export default function Preview({ slug, page, rev, pages, onPage }: { slug: string; page: string; rev: number; pages: [string, string][]; onPage: (p: string) => void }) {
+const CLICKABLE = "[data-p], [data-c], .sf-btn, input, select, textarea, .an, section.sx";
+// What was clicked, in terms the editor understands.
+function picked(el: Element): Picked {
+  const comp = el.closest("[data-c], .sf-btn, input, select, textarea, .an");
+  const name = comp?.getAttribute("data-c") ?? (comp?.matches(".sf-btn") ? "button" : comp?.matches(".an") ? "announcement" : comp ? "input" : undefined);
+  return { section: el.closest("section.sx")?.id.slice(2), component: name, part: el.closest("[data-p]")?.getAttribute("data-p") ?? undefined };
+}
+
+// The page as shoppers will see it, scaled to fit. In edit mode a click selects instead of following.
+export default function Preview({ src, editing, rev, selected, onPick }: { src: string; editing: boolean; rev: number; selected: string; onPick: (p: Picked) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(1280);
-  const [zoom, setZoom] = useState(0.75);
-  const [h, setH] = useState(700);
-  const drag = useRef<{ x: number; w: number } | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [size, setSize] = useState({ w: 900, h: 700 });
+  const [width, setWidth] = useState(1440);
+  const [typed, setTyped] = useState<string | null>(null); // the width box while someone types in it
+  const [zoom, setZoom] = useState<number | null>(null); // null: fit the space
+  const live = useRef({ editing, onPick, selected });
+  live.current = { editing, onPick, selected };
 
+  // on a small screen, start with the phone view
+  useEffect(() => { if (window.innerWidth < 1024) setWidth(390); }, []);
   useEffect(() => {
-    const ro = new ResizeObserver(() => setH(box.current?.clientHeight ?? 700));
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
     if (box.current) ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => {
-    const move = (e: PointerEvent) => { if (drag.current) setWidth(Math.max(320, Math.min(1920, Math.round(drag.current.w + (e.clientX - drag.current.x) / zoom)))); };
-    const up = () => { drag.current = null; document.body.style.userSelect = ""; };
-    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-  }, [zoom]);
+  // reload in place, so the scroll position stays where the merchant was looking
+  useEffect(() => { if (rev) frame.current?.contentWindow?.location.reload(); }, [rev]);
 
-  const src = `/s/${slug}${page}`;
+  function mark(scroll: boolean) {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    doc.querySelectorAll("[data-sf-sel]").forEach((e) => e.removeAttribute("data-sf-sel"));
+    const el = live.current.selected && live.current.editing ? doc.querySelector(live.current.selected) : null;
+    el?.setAttribute("data-sf-sel", "");
+    if (scroll) el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  useEffect(() => mark(true), [selected, editing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function wire() {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return;
+    const css = doc.createElement("style");
+    css.textContent = "[data-sf-hover]{outline:2px dashed #3b82f6!important;outline-offset:-2px;cursor:pointer!important}[data-sf-sel]{outline:2px solid #3b82f6!important;outline-offset:-2px}";
+    doc.head.appendChild(css);
+    let over: Element | null = null;
+    const hover = (el: Element | null) => { over?.removeAttribute("data-sf-hover"); over = el; el?.setAttribute("data-sf-hover", ""); };
+    doc.addEventListener("mouseover", (e) => hover(live.current.editing ? (e.target as Element).closest(CLICKABLE) : null), true);
+    doc.addEventListener("mouseleave", () => hover(null));
+    doc.addEventListener("click", (e) => {
+      if (!live.current.editing) return;
+      e.preventDefault(); e.stopPropagation();
+      live.current.onPick(picked(e.target as Element));
+    }, true);
+    doc.addEventListener("submit", (e) => { if (live.current.editing) e.preventDefault(); }, true);
+    mark(false);
+  }
+
+  const fit = Math.min(1, Math.max(0.1, (size.w - 32) / width));
+  const scale = zoom ?? fit;
+  const height = Math.max(200, size.h - 72); // leaves room for the zoom control, so it never covers the page
+  const step = (d: number) => setZoom(Math.min(2, Math.max(0.25, Math.round((scale + d) * 10) / 10)));
+  const apply = () => { const n = Number(typed); if (typed && n) setWidth(Math.min(2560, Math.max(280, Math.round(n)))); setTyped(null); };
+  const button = "h-8 min-w-8 rounded-md px-2 text-sm hover:bg-ui-bg-base-hover";
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-ui-border-base bg-ui-bg-base px-3 py-2">
-        <select className="rounded border border-ui-border-base bg-ui-bg-field px-2 py-1 text-sm" value={page} onChange={(e) => onPage(e.target.value)} aria-label="Page">{pages.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        <div className="flex gap-1">{DEVICES.map(([l, w]) => <Button key={l} size="small" variant={width === w ? "primary" : "secondary"} onClick={() => setWidth(w)}>{l}</Button>)}</div>
-        <label className="flex items-center gap-1 text-xs text-ui-fg-subtle">Width
-          <input type="number" min={320} max={1920} value={width} onChange={(e) => setWidth(Math.max(320, Math.min(1920, Number(e.target.value) || 320)))} className="w-16 rounded border border-ui-border-base bg-ui-bg-field px-1 py-0.5 text-sm" />px</label>
-        <label className="flex items-center gap-1 text-xs text-ui-fg-subtle">Zoom
-          <select value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="rounded border border-ui-border-base bg-ui-bg-field px-1 py-0.5 text-sm">{ZOOMS.map((z) => <option key={z} value={z}>{Math.round(z * 100)}%</option>)}</select></label>
-        <span className="flex-1" />
-        <a href={src} target="_blank" rel="noreferrer"><Button size="small" variant="secondary">Open in a tab</Button></a>
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-ui-bg-subtle">
+      <div className="flex flex-wrap items-center justify-center gap-3 border-b border-ui-border-base bg-ui-bg-base px-3 py-1.5">
+        <div className="w-56"><Segmented label="Screen size" value={String(width)} options={DEVICES} onChange={(v) => { setWidth(Number(v)); setZoom(null); }} /></div>
+        <label className="flex items-center gap-1.5 text-xs text-ui-fg-subtle">Width
+          <input inputMode="numeric" value={typed ?? String(width)} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ""))} onBlur={apply} onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
+            className="w-14 rounded border border-ui-border-base bg-ui-bg-field px-1.5 py-1 text-right text-xs text-ui-fg-base" />px</label>
       </div>
-      <div ref={box} className="flex-1 overflow-auto bg-ui-bg-subtle p-4">
-        <div className="flex min-w-max justify-center"><div className="relative" style={{ width: width * zoom + 12, height: Math.max(h - 32, 200) }}>
-          <div style={{ width, height: (Math.max(h - 32, 200)) / zoom, transform: `scale(${zoom})`, transformOrigin: "top left" }} className="overflow-hidden rounded-md border border-ui-border-base bg-white shadow-elevation-card-rest">
-            <iframe key={`${rev}-${page}`} src={src} title="Storefront preview" className="h-full w-full border-0" />
-          </div>
-          <div role="separator" aria-label="Drag to change width" onPointerDown={(e) => { drag.current = { x: e.clientX, w: width }; document.body.style.userSelect = "none"; e.currentTarget.setPointerCapture(e.pointerId); }}
-            className="absolute right-0 top-0 flex h-full w-3 cursor-ew-resize items-center justify-center"><span className="h-10 w-1 rounded bg-ui-border-strong" /></div>
-        </div>
+      <div ref={box} className="min-h-0 flex-1 overflow-auto">
+        <div className="mx-auto mt-4 overflow-hidden rounded-md border border-ui-border-base bg-white shadow-elevation-card-rest" style={{ width: width * scale, height }}>
+          <iframe ref={frame} key={src} src={src} onLoad={wire} title="Your storefront" style={{ width, height: height / scale, transform: `scale(${scale})`, transformOrigin: "top left" }} className="max-w-none border-0" />
         </div>
       </div>
-    </section>
+      <div role="group" aria-label="Zoom" className="absolute bottom-2.5 right-4 flex items-center rounded-lg border border-ui-border-base bg-ui-bg-base p-0.5 shadow-elevation-flyout">
+        <button type="button" aria-label="Zoom out" title="Zoom out" className={button} onClick={() => step(-0.1)}>−</button>
+        <button type="button" aria-label="Zoom to 100%" title="Zoom to 100%" className={`${button} w-14 tabular-nums`} onClick={() => setZoom(1)}>{Math.round(scale * 100)}%</button>
+        <button type="button" aria-label="Zoom in" title="Zoom in" className={button} onClick={() => step(0.1)}>+</button>
+        <button type="button" aria-pressed={zoom === null} title="Fit to the space" className={`${button} ${zoom === null ? "text-ui-fg-interactive" : ""}`} onClick={() => setZoom(null)}>Fit</button>
+      </div>
+    </div>
   );
 }

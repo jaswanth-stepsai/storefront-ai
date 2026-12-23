@@ -1,0 +1,27 @@
+.sf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--primary); color: var(--on-primary); border: max(var(--bw), 1px) solid var(--primary);
+  padding: 13px 26px; border-radius: var(--radius); font: inherit; font-weight: 600; font-size: 15px; line-height: 1.3; cursor: pointer; transition: transform .14s, box-shadow .14s, filter .14s; position: relative; }
+.sf-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.sf-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.sf-btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+
+.sf[data-btn="outline"] .sf-btn { background: transparent; color: var(--text); border: max(var(--bw), 2px) solid var(--text); }
+.sf[data-btn="outline"] .sf-btn:hover { background: var(--text); color: var(--bg); }
+.sf[data-btn="soft"] .sf-btn { background: color-mix(in srgb, var(--primary) 14%, var(--bg)); color: var(--text); border-color: transparent; }
+.sf[data-btn="pill"] .sf-btn { border-radius: 999px; padding-inline: 34px; }
+.sf[data-btn="brutal"] .sf-btn { border: 2px solid var(--text); box-shadow: 5px 5px 0 var(--text); border-radius: 0; text-transform: uppercase; }
+.sf[data-btn="brutal"] .sf-btn:hover { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--text); }
+.sf[data-btn="raised"] .sf-btn { border: 0; box-shadow: 0 6px 0 color-mix(in srgb, var(--primary) 55%, #000); }
+.sf[data-btn="raised"] .sf-btn:hover { transform: translateY(2px); box-shadow: 0 4px 0 color-mix(in srgb, var(--primary) 55%, #000); }
+.sf[data-btn="underline"] .sf-btn { background: transparent; color: var(--text); border: 0; border-bottom: 2px solid var(--text); border-radius: 0; padding: 6px 2px; letter-spacing: .1em; text-transform: uppercase; font-size: 13px; }
+.sf[data-btn="gradient"] .sf-btn { background: linear-gradient(100deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--accent))); border: 0; }
+.sf[data-btn="arrow"] .sf-btn { padding-right: 9px; border-radius: 999px; }
+.sf[data-btn="arrow"] .sf-btn::after { content: "→"; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--on-primary); color: var(--primary); margin-block: -6px; }
+.sf[data-btn="fill"] .sf-btn { background: linear-gradient(var(--primary), var(--primary)) no-repeat left / 0 100%; color: var(--text); border-color: var(--text); transition: background-size .28s, color .2s; }
+.sf[data-btn="fill"] .sf-btn:hover { background-size: 100% 100%; color: var(--on-primary); border-color: var(--primary); }
+.sf[data-btn="double"] .sf-btn { background: transparent; color: var(--text); border: 4px double var(--text); letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
+.sf[data-btn="skew"] .sf-btn { background: transparent; border: 0; z-index: 0; font-style: italic; text-transform: uppercase; }
+.sf[data-btn="skew"] .sf-btn::before { content: ""; position: absolute; inset: 0; background: var(--primary); transform: skewX(-14deg); z-index: -1; }
+.sf[data-btn="glow"] .sf-btn { border: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 25%, transparent), 0 10px 30px -6px var(--primary); }
+.sf[data-btn="split"] .sf-btn { padding-block: 0; padding-right: 0; min-height: 50px; overflow: hidden; }
+.sf[data-btn="split"] .sf-btn::after { content: "↗"; align-self: stretch; display: grid; place-items: center; width: 50px; margin-left: 12px; border-left: 1px solid color-mix(in srgb, var(--on-primary) 45%, transparent); }
+.sf[data-btn="wide"] .sf-btn { padding: 18px 56px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; }

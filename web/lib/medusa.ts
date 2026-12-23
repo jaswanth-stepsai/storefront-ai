@@ -265,6 +265,6 @@ export const shopper = {
 
 // ---------- contact and newsletter (backend public endpoints) ----------
 export async function post(slug: string, what: "contact" | "newsletter", body: object) {
-  const r = await fetch(`${PUBLIC_API}/public/storefronts/${encodeURIComponent(slug)}/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(`${PUBLIC_API}/public/storefronts/${encodeURIComponent(slug.split("~")[0])}/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (!r.ok) throw new StoreError((await r.json().catch(() => ({}))).message || "Something went wrong. Please try again.");
 }

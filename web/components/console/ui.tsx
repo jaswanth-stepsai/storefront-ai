@@ -3,9 +3,9 @@ import { Badge, Heading, Text } from "@medusajs/ui";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex items-start justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div><Heading level="h1">{title}</Heading>{subtitle && <Text className="mt-1 text-ui-fg-subtle">{subtitle}</Text>}</div>
-      <div className="flex shrink-0 gap-2">{actions}</div>
+      <div className="flex flex-wrap gap-2">{actions}</div>
     </div>
   );
 }

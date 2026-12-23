@@ -50,7 +50,7 @@ function Form() {
             {mode === "later" && <Text size="small" className="text-ui-fg-subtle">You can connect a store at any time. Until then the design shows sample products.</Text>}
           </div>
           <Problem text={err} />
-          <div className="flex items-center gap-3"><Button type="submit" isLoading={busy} disabled={mode === "existing" && !store}>Create storefront</Button>{busy && <Text size="small" className="text-ui-fg-subtle">Designing your storefront. This takes about 20 seconds.</Text>}</div>
+          <div className="flex items-center gap-3"><Button type="submit" isLoading={busy} disabled={mode === "existing" && !store}>Create storefront</Button>{busy && <Text size="small" className="text-ui-fg-subtle">Designing your storefront. This can take up to a minute.</Text>}</div>
         </form>
       </Card>
     </>

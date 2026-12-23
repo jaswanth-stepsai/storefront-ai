@@ -5,7 +5,7 @@ import { cart as cartApi, loadStore, type Variant } from "@/lib/medusa";
 import { cartKey } from "./Header";
 import { money } from "./format";
 
-export default function AddToCart({ slug, variants }: { slug: string; variants: Variant[] }) {
+export default function AddToCart({ slug, variants, label = "Add to cart", soldOut = "Sold out" }: { slug: string; variants: Variant[]; label?: string; soldOut?: string }) {
   const first = variants.find((v) => v.inStock) ?? variants[0];
   const [sel, setSel] = useState(first?.id);
   const [qty, setQty] = useState(1);
@@ -39,7 +39,7 @@ export default function AddToCart({ slug, variants }: { slug: string; variants: 
       {v && v.stock != null && v.stock > 0 && v.stock <= 5 && <p className="low">Only {v.stock} left in stock</p>}
       <div className="buy">
         <div className="qty big"><button aria-label="Fewer" onClick={() => setQty(Math.max(1, qty - 1))}>−</button><span>{qty}</span><button aria-label="More" onClick={() => setQty(Math.min(max, qty + 1))}>+</button></div>
-        <button className="sf-btn" disabled={busy || !v || !v.inStock} onClick={add}>{!v?.inStock ? "Sold out" : busy ? "Adding…" : `Add to cart · ${money((v?.price ?? 0) * qty)}`}</button>
+        <button className="sf-btn" data-c="button" disabled={busy || !v || !v.inStock} onClick={add}>{!v?.inStock && !v?.id.startsWith("sv_") ? soldOut : busy ? "Adding…" : `${label} · ${money((v?.price ?? 0) * qty)}`}</button>
       </div>
       {msg && <p className={`note${msg.err ? " err" : ""}`}>{msg.text}{!msg.err && <> <Link href={`/s/${slug}/cart`} style={{ textDecoration: "underline" }}>View cart</Link></>}</p>}
     </div>

@@ -1,23 +1,31 @@
 import type { Metadata } from "next";
+import "./styles/base.css";
+import "./styles/buttons.css";
+import "./styles/header.css";
+import "./styles/cards.css";
+import "./styles/lists.css";
+import "./styles/sections.css";
+import "./styles/pages.css";
+import "./styles/extras.css";
 import Link from "next/link";
-import "./storefront.css";
+import Extras from "@/components/sf/Extras";
 import { loadStoreOrNull } from "@/lib/medusa";
-import { onColor } from "@/lib/color";
 import { loadCollections } from "@/lib/ctx";
+import { fontHref, styleSheet, tokens } from "@/lib/style";
 import Header from "@/components/sf/Header";
+import Footer from "@/components/sf/Footer";
+import ContrastGuard from "@/components/sf/ContrastGuard";
 import { resolveHref } from "@/components/sf/links";
-import { NewsletterForm } from "@/components/sf/Forms";
-
-const FONTS = {
-  sans: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-  serif: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif",
-  mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
-  display: "'Avenir Next', 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif",
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const s = await loadStoreOrNull((await params).slug);
-  return { title: { default: s?.spec.name ?? "Store", template: `%s | ${s?.spec.name ?? "Store"}` }, description: s?.spec.tagline };
+  if (!s) return { title: "Store" };
+  const { name, tagline, brand, site } = s.spec;
+  const title = site.seoTitle || name, description = site.seoDescription || tagline, icon = site.favicon || brand.logo;
+  return {
+    title: { default: title, template: `%s | ${name}` }, description, openGraph: { title, description, ...(site.shareImage && { images: [site.shareImage] }) },
+    ...(s.slug.includes("~") && { robots: { index: false } }), ...(icon && { icons: { icon } }),
+  };
 }
 
 export default async function StoreLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
@@ -25,32 +33,24 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const store = await loadStoreOrNull(slug);
   if (!store) return <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", fontFamily: "system-ui", textAlign: "center", padding: 24 }}><div><h1>Storefront not found</h1><p style={{ color: "#666" }}>This storefront does not exist or is paused.</p></div></div>;
   const { spec } = store;
-  const t = spec.theme;
   const base = `/s/${slug}`;
   const collections = await loadCollections(slug);
-  const nav = spec.nav.map((n) => ({ label: n.label, href: resolveHref(base, n.href, collections) }));
-  const vars = {
-    "--primary": t.primary, "--on-primary": onColor(t.primary), "--accent": t.accent, "--on-accent": onColor(t.accent),
-    "--bg": t.background, "--text": t.text, "--font": t.template === "boutique" && t.font === "sans" ? FONTS.serif : FONTS[t.font],
-  } as React.CSSProperties;
+  const links = spec.nav.length ? spec.nav : [{ label: "Shop", href: "/products" }, { label: "Collections", href: "/collections" }];
+  const nav = links.flatMap((n) => { const href = resolveHref(base, n.href, collections, spec.pages); return href ? [{ label: n.label, href }] : []; });
+  const font = fontHref(spec.theme);
+  const css = styleSheet(spec);
+  const more = spec.site.announcementHref ? resolveHref(base, spec.site.announcementHref, collections, spec.pages) : null;
+  const marquee = spec.layout.announcement === "marquee";
   return (
-    <div className="sf" data-template={t.template} data-radius={t.radius} style={vars}>
-      {spec.announcement && <div className="sf-announce">{spec.announcement}</div>}
-      <Header slug={slug} name={spec.name} nav={nav} />
+    <div className="sf" data-btn={spec.layout.button} data-head={spec.layout.heading} data-cart={spec.layout.cart} style={tokens(spec.theme) as React.CSSProperties}>
+      {font && <link rel="stylesheet" href={font} />}
+      {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
+      {spec.announcement && <div className="an" data-v={spec.layout.announcement}><span>{more ? <Link href={more}>{spec.announcement}</Link> : spec.announcement}</span>{marquee && <span aria-hidden="true">{spec.announcement}</span>}</div>}
+      <Header slug={slug} name={spec.name} brand={spec.brand} variant={spec.layout.header} nav={nav} collections={collections} />
       <main>{children}</main>
-      <footer className="sf-footer">
-        <div className="sf-wrap foot-grid">
-          <div className="foot-brand">
-            <div className="sf-logo">{spec.name}</div>
-            {spec.tagline && <p>{spec.tagline}</p>}
-            <NewsletterForm slug={slug} label="Join" />
-          </div>
-          {spec.footer.columns.map((c, i) => (
-            <div key={i}><h4>{c.title}</h4>{c.links.map((l, j) => <Link key={j} href={resolveHref(base, l.href, collections)}>{l.label}</Link>)}</div>
-          ))}
-        </div>
-        <div className="sf-wrap foot-base"><span>{spec.footer.text || `© ${new Date().getFullYear()} ${spec.name}. All rights reserved.`}</span><span>Secure checkout</span></div>
-      </footer>
+      <Footer slug={slug} spec={spec} collections={collections} />
+      <Extras slug={slug} site={spec.site} preview={slug.includes("~")} />
+      <ContrastGuard />
     </div>
   );
 }

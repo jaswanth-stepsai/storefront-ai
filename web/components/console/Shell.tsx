@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Text, Toaster } from "@medusajs/ui";
-import { ArrowLeft, ArrowRightOnRectangle, BuildingStorefront, House, ShieldCheck, SidebarLeft, User, Window } from "@medusajs/icons";
+import { ArrowLeft, BarsThree, ArrowRightOnRectangle, BuildingStorefront, House, ShieldCheck, SidebarLeft, User, Window } from "@medusajs/icons";
 import { api, getToken, setToken, type Account } from "@/lib/api";
 import { childNav } from "./nav";
 
@@ -19,13 +19,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // a store opens Medusa's Admin, which brings its own menu (see /admin)
   const inStore = /^\/stores\/(?!new(\/|$))[^/]+/.test(path);
   const design = /^\/storefronts\/[^/]+\/design$/.test(path);
-  // Inside a store or storefront the main menu folds to icons; the design page folds the second menu too. Both can be reopened.
+  // Inside a store or storefront the main menu folds to icons. Both menus can be folded and reopened.
   const [rail, setRail] = useState<boolean | null>(null);
   const [child, setChild] = useState<boolean | null>(null);
+  const [menu, setMenu] = useState(false); // phones: the menu slides over the page
+  useEffect(() => setMenu(false), [path]);
   useEffect(() => setRail(null), [!!nav || inStore]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => setChild(null), [design]);
-  const railOpen = rail ?? !(nav || inStore);
-  const childOpen = child ?? !design;
+  const railOpen = menu || (rail ?? !(nav || inStore));
+  const childOpen = child ?? true;
 
   useEffect(() => {
     if (!getToken()) { router.replace("/login"); return; }
@@ -41,18 +42,32 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     ...(account.is_staff ? [{ href: "/platform", label: "Platform", icon: ShieldCheck, on: path.startsWith("/platform") }] : []),
     { href: "/account", label: "Account", icon: User, on: path.startsWith("/account") },
   ];
-  // Medusa's Admin and the design page use the whole width
-  const bare = inStore || design;
+  // Medusa's Admin uses the whole width
+  const bare = inStore;
+
+  // the builder is a full screen of its own, with its own way back
+  if (design) return <Ctx.Provider value={account}>{children}<Toaster /></Ctx.Provider>;
 
   return (
     <Ctx.Provider value={account}>
-      <div className="flex h-screen overflow-hidden bg-ui-bg-subtle">
-        <aside className={cx("flex shrink-0 flex-col border-r border-ui-border-base bg-ui-bg-base transition-[width]", railOpen ? "w-52" : "w-14")}>
+      <div className="flex h-dvh flex-col overflow-hidden bg-ui-bg-subtle md:flex-row">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-ui-border-base bg-ui-bg-base px-3 md:hidden">
+          <button aria-label="Open menu" aria-expanded={menu} className="rounded p-2 hover:bg-ui-bg-base-hover" onClick={() => setMenu(true)}><BarsThree /></button>
+          <span className="text-sm font-medium">Storefront AI</span>
+        </header>
+        {menu && <div className="fixed inset-0 z-30 bg-ui-bg-overlay md:hidden" onClick={() => setMenu(false)} />}
+        <aside className={cx("flex shrink-0 flex-col max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:overflow-y-auto", !menu && "max-md:hidden", " border-r border-ui-border-base bg-ui-bg-base transition-[width]", railOpen ? "w-52" : "w-14")}>
           <div className="flex h-14 items-center justify-between px-3">
             {railOpen && <span className="truncate text-sm font-medium">Storefront AI</span>}
-            <button aria-label={railOpen ? "Fold menu" : "Open menu"} className="rounded p-1 text-ui-fg-subtle hover:bg-ui-bg-base-hover" onClick={() => setRail(!railOpen)}><SidebarLeft /></button>
+            <button aria-label={railOpen ? "Fold menu" : "Open menu"} className="rounded p-1 text-ui-fg-subtle hover:bg-ui-bg-base-hover" onClick={() => (menu ? setMenu(false) : setRail(!railOpen))}><SidebarLeft /></button>
           </div>
           <nav className="flex flex-1 flex-col gap-1 px-2">
+            {menu && nav && (
+              <div className="mb-2 border-b border-ui-border-base pb-2 md:hidden">
+                <Link href={nav.back.href} className="flex items-center gap-1.5 px-2 py-2 text-sm text-ui-fg-subtle"><ArrowLeft />{nav.back.label}</Link>
+                {nav.groups.flatMap((g) => g.items).map((i) => <Link key={i.href} href={i.href} className={cx("block rounded-md px-2 py-2 text-sm", i.on(path) ? "bg-ui-bg-base-pressed font-medium" : "text-ui-fg-subtle")}>{i.label}</Link>)}
+              </div>
+            )}
             {items.map((r) => (
               <Link key={r.href} href={r.href} title={r.label}
                 className={cx("flex items-center gap-3 rounded-md px-2 py-2 text-sm", r.on ? "bg-ui-bg-base-pressed font-medium" : "text-ui-fg-subtle hover:bg-ui-bg-base-hover")}>
@@ -96,8 +111,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           </aside>
         ))}
 
-        <main className={cx("min-w-0 flex-1", bare ? "overflow-hidden" : "overflow-y-auto")}>
-          {bare ? children : <div className="mx-auto max-w-6xl p-6">{children}</div>}
+        <main className={cx("min-h-0 min-w-0 flex-1", bare ? "overflow-hidden" : "overflow-y-auto")}>
+          {bare ? children : <div className="mx-auto max-w-6xl p-4 md:p-6">{children}</div>}
         </main>
       </div>
       {!inStore && <Toaster />}

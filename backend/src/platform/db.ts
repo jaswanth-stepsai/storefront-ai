@@ -31,6 +31,12 @@ UPDATE store_providers SET kind='stripe' WHERE kind='payment';
 CREATE TABLE IF NOT EXISTS storefront_versions (
   id text PRIMARY KEY, storefront_id text NOT NULL REFERENCES storefronts(id) ON DELETE CASCADE,
   spec jsonb NOT NULL, note text, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS storefront_media (
+  id text PRIMARY KEY, storefront_id text NOT NULL REFERENCES storefronts(id) ON DELETE CASCADE,
+  mime text NOT NULL, bytes bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS draft jsonb;
+ALTER TABLE storefronts ADD COLUMN IF NOT EXISTS preview_key text NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', '');
+ALTER TABLE storefront_versions ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'auto';
 CREATE TABLE IF NOT EXISTS chat_messages (
   id text PRIMARY KEY, storefront_id text NOT NULL REFERENCES storefronts(id) ON DELETE CASCADE,
   role text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

@@ -5,6 +5,7 @@ import { requireAccount } from "../platform/auth";
 export default defineMiddlewares({
   routes: [
     { matcher: "*", middlewares: [bootDone] },
-    ...["/platform/me", "/platform/stores*", "/platform/storefronts*", "/platform/admin*"].map((matcher) => ({ matcher, middlewares: [requireAccount] })),
+    { matcher: "/platform/storefronts/:slug/media", method: "POST", bodyParser: { sizeLimit: "3mb" } },
+    ...["/platform/me", "/platform/stores*", "/platform/storefronts*", "/platform/design", "/platform/admin*"].map((matcher) => ({ matcher, middlewares: [requireAccount] })),
   ],
 });

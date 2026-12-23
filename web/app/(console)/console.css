@@ -2,3 +2,6 @@
 @import "../../admin/index.css";
 
 html, body { height: 100%; }
+
+/* an empty required box is not an error until someone has used it */
+:is(input, textarea):invalid:not(:user-invalid):not(:focus) { box-shadow: var(--borders-base) !important; }

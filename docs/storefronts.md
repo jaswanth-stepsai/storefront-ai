@@ -14,7 +14,7 @@ The user decides which storefront connects to which store.
 | Item | Notes |
 |---|---|
 | Storefront record | name, slug, brief, store, sales channel, publishable key, domain(s), status |
-| Spec | the validated JSON design: theme, navigation, home sections, content pages, footer |
+| Spec | the validated JSON design: theme tokens, layout choices, micro styles, brand, navigation, sections, pages, footer, fixed words |
 | Versions | every change is a version; any version can be restored (restoring adds a new version) |
 | Chat history | the conversation that produced the design |
 | Inbox | contact-form messages and newsletter signups |
@@ -23,7 +23,8 @@ The user decides which storefront connects to which store.
 - A brief becomes a spec; a chat message becomes a changed spec. The model returns JSON that is validated and normalized (unknown sections dropped, bad colors replaced). The LLM never writes code that we run.
 - Two calls run in parallel at creation: design and catalog ideas, and the content pages (About, Contact, FAQ, Shipping, Returns, Privacy, Terms). Missing pages get sensible defaults.
 - Catalog ideas (collections, products with prices and options) are created in the store through its Admin API, only when the merchant wants sample content or asks for new products.
-- Section types: hero, products, collections, features, image+text, testimonials, stats, banner, FAQ, text, newsletter, contact. Templates: minimal, bold, boutique. New section types and templates are added by extending the spec and the renderer together.
+- The model writes the words and picks an art direction; layouts are drawn from the catalog, so two stores rarely match.
+- Section types, layouts and art directions are listed in `backend/src/generation/catalog.ts`; each has at least 10 layouts. A new layout is one catalog entry plus its CSS in `web/app/s/[slug]/styles/`.
 - Provider: any OpenAI-compatible API via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_HEADERS`, `LLM_SESSION_HEADER`.
 
 ## Rendering
@@ -35,4 +36,18 @@ The renderer (in `web`) draws a spec and talks only to the store's Store API wit
 - Content pages, announcement bar, navigation and footer from the spec; contact form and newsletter post to the backend.
 
 ## Editing surfaces in the console (per storefront)
-Overview (links, status), **Design with AI** (chat + live preview + history), **Theme and content** (colors, fonts, template, section order and text by hand), **Menu and pages**, **Inbox**, **Settings** (rename, move to another store, domains, pause, delete).
+Overview, **Design** (the builder), **Inbox**, **Settings**. The builder is full screen:
+- **Top bar:** Back, Design or Content, page, Edit or Try it, undo, redo, View live, Drafts and history, Discard, Publish.
+- **Preview:** Desktop, Tablet, Phone or any width in pixels; zoom out, 100%, zoom in, Fit.
+- **Design:** layers and Ask AI on the left, preview in the middle, properties on the right (site styles, or the clicked section or component: words, layout, style). Both panels resize.
+- **Content:** same three panels as Design. Left: pages, store pages, parts on every page, reach and visitors. Right: the words for whatever is chosen, or clicked on the page. The open section stays open when switching between Design and Content.
+- **Pictures:** any section, component or the whole site can have a background picture with a shade, size, focus and fixed scrolling.
+- **Sections** can show on computers or phones only and appear with movement. Types include slideshow, video, countdown, map and divider.
+- Below 1024px the panels become tabs at the bottom of the screen.
+
+Tracking loads only on the live site and, with the cookie notice on, only after the shopper accepts.
+
+Changes stay in a draft until published (decision 0016).
+
+## Checks
+`node -r ts-node/register tests/design.test.ts` (in `backend/`), `node --experimental-strip-types lib/style.test.ts` (in `web/`), and with the stack up `node backend/tests/design-e2e.mjs` (add `--ai` to include real generation).
