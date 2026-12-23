@@ -5,7 +5,7 @@ import { Button, DropdownMenu, IconButton, Text, usePrompt } from "@medusajs/ui"
 import { ArrowLeft, ArrowUturnLeft, ClockSolid, EllipsisHorizontal } from "@medusajs/icons";
 import { api } from "@/lib/api";
 import Preview, { type Picked } from "@/components/console/Preview";
-import Ai from "@/components/console/builder/Ai";
+import Ai, { type Write } from "@/components/console/builder/Ai";
 import { CmsNav, CmsPanel } from "@/components/console/builder/Cms";
 import Inspector, { COMPONENTS, type Selection } from "@/components/console/builder/Inspector";
 import Layers from "@/components/console/builder/Layers";
@@ -51,6 +51,15 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
   const post = (path: string, json: object) => api(`/platform/storefronts/${slug}/${path}`, { json });
   const shuffle = (what: string) => { if (!busy) run(() => post("shuffle", { what })); };
   const applyStyle = (preset: string, layouts: boolean) => { if (!busy) run(() => post("shuffle", { preset, layouts })); };
+  const applyTemplate = (template: string) => { if (!busy) { goTo(""); run(() => post("shuffle", { template })); } };
+  // AI works on the page that is open, and what it made is opened next
+  const write: Write = async (o) => {
+    let made: { section?: string; page?: string } = {};
+    const ok = await run(async () => { made = await post("write", { ...o, page: o.kind ? undefined : custom?.slug }); });
+    if (ok && made.page) goTo(`/pages/${made.page}`);
+    if (ok && made.section) { if (mode === "content") setOpenId(made.section); else setSelection({ kind: "section", id: made.section }); }
+    return ok;
+  };
   async function publish() {
     if (await prompt({ title: "Publish your changes?", description: "Shoppers will see your draft right away.", confirmText: "Publish", cancelText: "Not yet", variant: "confirmation" })) run(() => post("publish", {}));
   }
@@ -137,8 +146,8 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
             {left === "ai" ? <Ai slug={slug} busy={busy} run={run} /> : (
               <div inert={busy} className="min-h-0 flex-1 overflow-y-auto">
                 {mode === "design"
-                  ? <Layers catalog={catalog} page={page} sections={sections} set={setSections} selection={selection} select={(x) => { setSelection(x); if (x.kind !== "theme") setView("props"); }} />
-                  : <CmsNav spec={spec} change={change} page={page} area={area} openPage={(p) => { goTo(p); setView("props"); }} openArea={(a) => { setArea(a); setOpenId(undefined); setView("props"); }} />}
+                  ? <Layers write={write} catalog={catalog} page={page} sections={sections} set={setSections} selection={selection} select={(x) => { setSelection(x); if (x.kind !== "theme") setView("props"); }} />
+                  : <CmsNav catalog={catalog} write={write} spec={spec} change={change} page={page} area={area} openPage={(p) => { goTo(p); setView("props"); }} openArea={(a) => { setArea(a); setOpenId(undefined); setView("props"); }} />}
               </div>
             )}
           </aside>
@@ -149,10 +158,10 @@ export default function Design({ params }: { params: Promise<{ slug: string }> }
             <div inert={busy}>
               {mode === "design" ? (
                 <Inspector spec={spec} change={change} catalog={catalog} slug={slug} selection={selection} select={setSelection} section={section}
-                  editSection={(s) => sections && setSections(sections.map((o) => (o.id === s.id ? s : o)))} shuffle={shuffle} applyStyle={applyStyle}
+                  editSection={(s) => sections && setSections(sections.map((o) => (o.id === s.id ? s : o)))} shuffle={shuffle} applyStyle={applyStyle} applyTemplate={applyTemplate} write={write}
                   openContent={(a) => { setMode("content"); setLeft("layers"); setArea(a); setOpenId(undefined); setView("props"); }} />
               ) : (
-                <CmsPanel key={area} spec={spec} change={change} catalog={catalog} slug={slug} page={page} area={area} openId={openId} setOpenId={setOpenId}
+                <CmsPanel key={area} write={write} spec={spec} change={change} catalog={catalog} slug={slug} page={page} area={area} openId={openId} setOpenId={setOpenId}
                   onDesign={(id) => { setMode("design"); setLeft("layers"); setSelection({ kind: "section", id }); setView("props"); }} />
               )}
             </div>

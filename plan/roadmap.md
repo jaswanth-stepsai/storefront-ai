@@ -16,6 +16,7 @@ Goal: Docker demo to show others, built in a few hours. Order matters.
 | P9 | [Frontend, Medusa Admin screens, config, team](phases/p09-frontend-admin-config.md) | done (providers pending) | Next.js shell with Medusa Admin screens and our screens |
 | P10 | [Storefronts](phases/p10-storefronts.md) | done | Any number of storefronts linked to stores by the user, AI builder, renderer on the store's Store API |
 | P11 | [Parity + scale verification](phases/p11-parity.md) | todo | Every checklist row verified, scale test |
-| P12 | [Design engine and builder](phases/p12-design-engine.md) | done (browser test pending) | Layout catalog, tokens, micro styles, CMS, visual builder |
+| P12 | [Design engine and builder](phases/p12-design-engine.md) | done | Layout catalog, tokens, micro styles, CMS, visual builder |
+| P13 | [Bigger design catalog and platform improvements](phases/p13-more-design.md) | in progress | Templates, more sections and options, AI for one part, platform hardening |
 
 Later (backlog): real payment go-live, custom domains/SSL, billing, worker nodes, prod hardening.

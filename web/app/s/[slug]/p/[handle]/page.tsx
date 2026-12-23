@@ -34,7 +34,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Link href={`${base}/products`}>{labels.shopTitle}</Link>{p.collection && <> / <Link href={`${base}/collections/${p.collection.handle}`}>{p.collection.title}</Link></>} / {p.title}
         </div>
         <div className="pdp-head">
-          {p.collection && <div className="eyebrow">{p.collection.title}</div>}
+          {p.collection && <div className="eyebrow pdp-tag">{p.collection.title}</div>}
           <h1 data-p="title">{p.title}</h1>
           <div className="price" data-p="price">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</div>
         </div>
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <details><summary>{labels.returns}</summary><p>{labels.returnsText} {has("returns") && <Link href={`${base}/pages/returns`}>Read more</Link>}</p></details>
         </div>
       </div>
-      {related.length > 0 && <div className="page-body"><Heading title={labels.related} /><ProductList products={related} base={base} variant="grid" card={layout.card} words={labels} cols={4} /></div>}
+      {related.length > 0 && <div className="page-body related"><Heading title={labels.related} /><ProductList products={related} base={base} variant="grid" card={layout.card} words={labels} cols={4} /></div>}
     </div>
   );
 }

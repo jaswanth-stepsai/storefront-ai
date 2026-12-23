@@ -23,8 +23,9 @@ The user decides which storefront connects to which store.
 - A brief becomes a spec; a chat message becomes a changed spec. The model returns JSON that is validated and normalized (unknown sections dropped, bad colors replaced). The LLM never writes code that we run.
 - Two calls run in parallel at creation: design and catalog ideas, and the content pages (About, Contact, FAQ, Shipping, Returns, Privacy, Terms). Missing pages get sensible defaults.
 - Catalog ideas (collections, products with prices and options) are created in the store through its Admin API, only when the merchant wants sample content or asks for new products.
-- The model writes the words and picks an art direction; layouts are drawn from the catalog, so two stores rarely match.
-- Section types, layouts and art directions are listed in `backend/src/generation/catalog.ts`; each has at least 10 layouts. A new layout is one catalog entry plus its CSS in `web/app/s/[slug]/styles/`.
+- The brief picks a few fitting templates; the model chooses one and writes the words. The template decides the style and the home page layouts; the rest is drawn from the catalog, so two stores rarely match. The merchant can also choose the template, style, tone of voice and language, or start without AI.
+- One part at a time: `POST /platform/storefronts/:slug/write` with `{section, request}` changes a section, `{request}` adds one, `{kind: "page", request}` writes a page.
+- Section types, layouts, styles, templates, color sets, font pairs and options are listed in `backend/src/generation/catalog.ts`; each has at least 10 layouts. A new layout is one catalog entry plus its CSS in `web/app/s/[slug]/styles/` and a drawing in `web/components/console/builder/thumbs.tsx`; `tests/design.test.ts` fails when the CSS is missing.
 - Provider: any OpenAI-compatible API via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_HEADERS`, `LLM_SESSION_HEADER`.
 
 ## Rendering

@@ -8,12 +8,13 @@ import type { Section, Spec } from "@/lib/spec";
 import { Block, Hint, RowMenu, cx, rowClass, type Glyph } from "./ui";
 import { AddSection, ICON, sectionMenu } from "./Layers";
 import { Title } from "./Inspector";
-import { contentOf, newId, summary } from "./sections";
-import { DraftInput, Field, ImageField, LinkInput, LinkPick, Links, Value, type Catalog } from "./fields";
+import { AskAi, type Write } from "./Ai";
+import { contentOf, make, newId, summary } from "./sections";
+import { DraftInput, Field, ImageField, LinkInput, LinkPick, Links, Pick, Value, type Catalog } from "./fields";
 
 // Pages the store fills by itself, and the words on them a merchant can change.
 export const STORE_PAGES: Record<string, { name: string; icon: Glyph; note: string; words: [string, string][] }> = {
-  "/products": { name: "Shop", icon: ShoppingBag, note: "Lists all your products", words: [["shopTitle", "Page title"], ["viewAll", "Link to all products"], ["view", "Button on product cards"]] },
+  "/products": { name: "Shop", icon: ShoppingBag, note: "Lists all your products", words: [["shopTitle", "Page title"], ["viewAll", "Link to all products"], ["view", "Button on product cards"], ["newBadge", "Badge on new products"]] },
   "/collections": { name: "Collections", icon: Folder, note: "Lists your collections", words: [["collectionsTitle", "Page title"]] },
   "/p": { name: "Product page", icon: Tag, note: "Same words on every product", words: [["addToCart", "Buy button"], ["soldOut", "When sold out"], ["details", "Details title"], ["shipping", "Shipping title"], ["shippingText", "Shipping note"], ["returns", "Returns title"], ["returnsText", "Returns note"], ["related", "Title above similar products"]] },
   "/search": { name: "Search", icon: MagnifyingGlass, note: "Shows search results", words: [["searchTitle", "Page title"]] },
@@ -21,13 +22,19 @@ export const STORE_PAGES: Record<string, { name: string; icon: Glyph; note: stri
 };
 const SOCIAL: [string, string][] = [["instagram", "Instagram"], ["facebook", "Facebook"], ["x", "X"], ["youtube", "YouTube"], ["tiktok", "TikTok"], ["pinterest", "Pinterest"], ["linkedin", "LinkedIn"]];
 const text = (title: string, body: string) => ({ id: newId(), type: "text", variant: "plain", tone: "page", title, body }) as Section;
-const TEMPLATES: Record<string, () => Section[]> = {
+const TEMPLATES: Record<string, (c: Catalog) => Section[]> = {
   "About us": () => [text("About us", "Tell your customers who you are and why you started.")],
   "Contact": () => [{ id: newId(), type: "contact", variant: "split", tone: "page", title: "Get in touch", text: "Send us a message.", email: "", phone: "", address: "", hours: "" } as Section],
   "FAQ": () => [{ id: newId(), type: "faq", variant: "accordion", tone: "page", title: "Questions", items: [{ q: "How long does delivery take?", a: "Write your answer." }] } as Section],
   "Shipping": () => [text("Shipping", "How and when you send orders.")],
   "Returns": () => [text("Returns", "How shoppers can return something.")],
   "Privacy": () => [text("Privacy policy", "What you collect and why.")],
+  "Our team": (c) => [make(c, "team"), make(c, "timeline")],
+  "Our shops": (c) => [make(c, "locations"), make(c, "map")],
+  "Size guide": (c) => [make(c, "table")],
+  "Lookbook": (c) => [make(c, "lookbook"), make(c, "gallery")],
+  "Plans": (c) => [make(c, "pricing"), make(c, "faq")],
+  "Sale": (c) => [make(c, "countdown"), make(c, "products")],
   "Empty page": () => [text("New page", "Write something here.")],
 };
 const toSlug = (title: string, taken: string[]) => {
@@ -43,8 +50,9 @@ const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boole
 type Common = { spec: Spec; change: (s: Spec) => void; page: string };
 
 // Left: everything on the site that can be written, grouped by where it appears.
-export function CmsNav({ spec, change, page, area, openPage, openArea }: Common & { area: string; openPage: (path: string) => void; openArea: (a: string) => void }) {
+export function CmsNav({ spec, change, page, area, openPage, openArea, catalog, write }: Common & { catalog: Catalog; write: Write; area: string; openPage: (path: string) => void; openArea: (a: string) => void }) {
   const { site } = spec;
+  const [asking, setAsking] = useState(false);
   const row = (key: string, name: string, Mark: Glyph, on: boolean, act: () => void, detail?: string, menu?: React.ReactNode) => (
     <div key={key} className={cx("group flex items-center rounded-md", on ? "bg-ui-bg-highlight" : "hover:bg-ui-bg-base-hover")}>
       <button type="button" aria-current={on || undefined} onClick={act} className={cx(rowClass, on && "text-ui-fg-interactive")}>
@@ -76,8 +84,9 @@ export function CmsNav({ spec, change, page, area, openPage, openArea }: Common 
       })}
       <DropdownMenu>
         <DropdownMenu.Trigger asChild><button type="button" className={cx(rowClass, "font-medium text-ui-fg-interactive hover:bg-ui-bg-base-hover")}><Plus className="shrink-0" />New page</button></DropdownMenu.Trigger>
-        <DropdownMenu.Content align="start">{Object.entries(TEMPLATES).map(([t, build]) => <DropdownMenu.Item key={t} onClick={() => add(t === "Empty page" ? "New page" : t, build())}>{t}</DropdownMenu.Item>)}</DropdownMenu.Content>
+        <DropdownMenu.Content align="start"><DropdownMenu.Item onClick={() => setAsking(true)}>Write one with AI</DropdownMenu.Item><DropdownMenu.Separator />{Object.entries(TEMPLATES).map(([t, build]) => <DropdownMenu.Item key={t} onClick={() => add(t === "Empty page" ? "New page" : t, build(catalog))}>{t}</DropdownMenu.Item>)}</DropdownMenu.Content>
       </DropdownMenu>
+      {asking && <div className="p-2"><AskAi label="Describe the page" placeholder="Describe the page, such as: how we choose our coffee farms" button="Write page" send={async (request) => { const ok = await write({ kind: "page", request }); if (ok) setAsking(false); return ok; }} /></div>}
       <h3 className={caption}>Store pages</h3>
       {Object.entries(STORE_PAGES).map(([path, s]) => row(path, s.name, s.icon, at(path), () => openPage(path)))}
       <h3 className={caption}>On every page</h3>
@@ -95,7 +104,7 @@ export function CmsNav({ spec, change, page, area, openPage, openArea }: Common 
 }
 
 // Right: the form for whatever is chosen on the left or clicked on the page.
-export function CmsPanel(props: Common & { catalog: Catalog; slug: string; area: string; openId?: string; setOpenId: (id?: string) => void; onDesign: (sectionId: string) => void }) {
+export function CmsPanel(props: Common & { catalog: Catalog; slug: string; area: string; openId?: string; setOpenId: (id?: string) => void; onDesign: (sectionId: string) => void; write: Write }) {
   const { spec, change, slug, area, page, catalog } = props;
   const { site } = spec;
   const up = (patch: Partial<Spec>) => change({ ...spec, ...patch });
@@ -111,6 +120,8 @@ export function CmsPanel(props: Common & { catalog: Catalog; slug: string; area:
       <Block title="Name" fixed>
         <Field label="Store name"><Input size="small" value={spec.name} onChange={(e) => up({ name: e.target.value })} /></Field>
         <Field label="Short line about the store"><Textarea rows={1} className="min-h-8 text-[13px] [field-sizing:content]" value={spec.tagline} onChange={(e) => up({ tagline: e.target.value })} /></Field>
+        <Field label="Language"><Pick label="Language" value={site.lang} options={catalog.languages} onChange={(lang) => setSite({ lang })} /></Field>
+        <Hint>AI writes new text in this language. Text you already have stays as it is.</Hint>
       </Block>
       <Block title="Logo" fixed>
         <ImageField label="Picture" slug={slug} value={spec.brand.logo} onChange={(logo) => brand({ logo })} />
@@ -227,7 +238,7 @@ export function CmsPanel(props: Common & { catalog: Catalog; slug: string; area:
   return <PagePanel key={page} {...props} />;
 }
 
-function PagePanel({ spec, change, catalog, slug, page, openId, setOpenId, onDesign }: React.ComponentProps<typeof CmsPanel>) {
+function PagePanel({ spec, change, catalog, slug, page, openId, setOpenId, onDesign, write }: React.ComponentProps<typeof CmsPanel>) {
   const [adding, setAdding] = useState(false);
   const pg = spec.pages.find((p) => `/pages/${p.slug}` === page);
   const list = pg ? pg.sections : spec.sections;
@@ -238,7 +249,9 @@ function PagePanel({ spec, change, catalog, slug, page, openId, setOpenId, onDes
   if (s) return (
     <>
       <Title name={name(s)} note={pg ? pg.title : "Home"} back={() => setOpenId()} />
-      <div className="flex flex-col gap-3 border-b border-ui-border-base p-4">{contentOf(s).map(([k, v]) => <Value key={`${s.id} ${k}`} slug={slug} pages={spec.pages} k={k} v={v} set={(x) => set(list.map((o) => (o === s ? { ...s, [k]: x } : o)))} />)}</div>
+      <div className="flex flex-col gap-3 border-b border-ui-border-base p-4">{contentOf(s).map(([k, v]) => <Value key={`${s.id} ${k}`} slug={slug} pages={spec.pages} k={k} v={v} set={(x) => set(list.map((o) => (o === s ? { ...s, [k]: x } : o)))} />)}
+        <AskAi label="Ask AI about this section" placeholder="Ask AI, such as: shorter and more playful" button="Change with AI" send={(request) => write({ section: s.id, request })} />
+      </div>
       <button type="button" onClick={() => onDesign(s.id)} className="flex h-11 w-full items-center justify-between border-b border-ui-border-base px-4 text-left text-[13px] font-medium hover:bg-ui-bg-base-hover">Change how it looks<ChevronRightMini className="text-ui-fg-muted" /></button>
     </>
   );
@@ -271,7 +284,7 @@ function PagePanel({ spec, change, catalog, slug, page, openId, setOpenId, onDes
           <button type="button" onClick={() => setAdding(true)} className={cx(rowClass, "font-medium text-ui-fg-interactive hover:bg-ui-bg-base-hover")}><Plus className="shrink-0" />Add section</button>
         </div>
       </Block>
-      {adding && <AddSection catalog={catalog} onClose={() => setAdding(false)} onAdd={(n) => { set([...list, n]); setOpenId(n.id); setAdding(false); }} />}
+      {adding && <AddSection catalog={catalog} write={write} onClose={() => setAdding(false)} onAdd={(n) => { set([...list, n]); setOpenId(n.id); setAdding(false); }} />}
     </>
   );
 }

@@ -6,7 +6,7 @@
 .hero { display: grid; gap: 40px; align-items: center; grid-template-areas: "copy" "media"; grid-template-columns: minmax(0, 1fr); }
 .hero-copy { grid-area: copy; min-width: 0; }
 .hero-media { grid-area: media; min-height: 440px; }
-.hero h1 { font-size: calc(clamp(38px, 6vw, 68px) * var(--hs)); letter-spacing: -.03em; margin-bottom: 18px; }
+.hero h1 { font-size: calc(clamp(38px, 6vw, 68px) * var(--hs)); letter-spacing: calc(var(--hl) - .015em); margin-bottom: 18px; }
 .hero .lead { font-size: 19px; color: var(--muted); max-width: 560px; margin-bottom: 28px; }
 
 .sx-hero[data-v="centered"] .hero-copy { text-align: center; padding-block: 40px; } .sx-hero[data-v="centered"] .lead { margin-inline: auto; }

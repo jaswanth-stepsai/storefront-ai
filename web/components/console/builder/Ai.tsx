@@ -37,3 +37,22 @@ export default function Ai({ slug, busy, run }: { slug: string; busy: boolean; r
     </div>
   );
 }
+
+// Ask AI for one thing: rewrite this section, add one, or write a page.
+export type Write = (o: { section?: string; kind?: "page"; request: string }) => Promise<boolean>;
+export function AskAi({ label, placeholder, button, send }: { label: string; placeholder: string; button: string; send: (request: string) => Promise<boolean> }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    if (await send(text.trim())) setText("");
+    setBusy(false);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Textarea rows={2} aria-label={label} placeholder={placeholder} value={text} disabled={busy} className="min-h-8 text-[13px] [field-sizing:content]" onChange={(e) => setText(e.target.value)} />
+      <Button type="button" size="small" variant="secondary" isLoading={busy} disabled={!text.trim()} onClick={go}>{button}</Button>
+    </div>
+  );
+}

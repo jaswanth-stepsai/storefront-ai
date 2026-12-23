@@ -10,6 +10,7 @@ export function ProductCard({ p, base, variant, words }: { p: Product; base: str
       <div className="pc-media" data-p="media">
         {p.thumbnail && /* eslint-disable-next-line @next/next/no-img-element */ <img src={p.thumbnail} alt={p.title} loading="lazy" />}
         {p.images[1] && /* eslint-disable-next-line @next/next/no-img-element */ <img className="alt" src={p.images[1]} alt="" loading="lazy" />}
+        {!p.soldOut && Date.now() - Date.parse(p.created) < 30 * 864e5 && <span className="pc-badge pc-new" suppressHydrationWarning>{words.newBadge}</span>}
         {p.soldOut && <span className="pc-badge" data-p="badge">{words.soldOut}</span>}
       </div>
       <div className="pc-body">

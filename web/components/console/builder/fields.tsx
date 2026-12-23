@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button, Input, Label, Text, Textarea } from "@medusajs/ui";
+import { Button, Input, Label, Switch, Text, Textarea } from "@medusajs/ui";
 import { ArrowDownMini, ArrowUpMini, ChevronDownMini, ChevronUpDown, Photo, Trash } from "@medusajs/icons";
 import { api } from "@/lib/api";
 import { RowMenu } from "./ui";
+import { Icon as ShopIcon, ICON_NAMES } from "@/components/sf/icons";
 import type { Link } from "@/lib/spec";
 
 export type Catalog = {
@@ -12,6 +13,13 @@ export type Catalog = {
   presets: { id: string; label: string; theme: Record<string, string> }[];
   fonts: string[]; scales: Record<string, string[]>; tones: string[];
   targets: Record<string, { label: string; parts: [string, string][] }>; labels: Record<string, string>;
+  starts: Record<string, { about: string; content: object }>;
+  options: Record<string, { key: string; label: string; choices: [string, string][] }[]>;
+  sectionOptions: Record<string, { label: string; choices: [string, string][] }>;
+  palettes: { id: string; label: string; colors: Record<string, string> }[];
+  fontPairs: { label: string; headingFont: string; bodyFont: string }[];
+  voices: string[]; languages: [string, string][];
+  templates: { id: string; label: string; preset: string; home: { type: string; variant: string; tone: string }[] }[];
 };
 
 export const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex min-w-0 flex-col gap-1"><Label size="xsmall" className="text-ui-fg-subtle">{label}</Label>{children}</div>;
@@ -76,20 +84,27 @@ export function DraftInput({ value, set, ok, hint, placeholder }: { value: strin
 }
 export const LinkInput = ({ value, set }: { value: string; set: (v: string) => void }) => <DraftInput value={value} set={set} placeholder="https://…" ok={(v) => /^https?:\/\/[^\s"'<>()\\]+\.[^\s"'<>()\\]+$/.test(v)} hint="Paste the full address, starting with https://" />;
 
-const NAMES: Record<string, string> = { headline: "Headline", subheadline: "Text under headline", eyebrow: "Small line above", ctaLabel: "Button text", ctaHref: "Button link", title: "Title", subtitle: "Text under title", body: "Text", text: "Text", limit: "How many products", collection: "Only this collection", product: "Product name (empty shows the newest)", q: "Question", a: "Answer", buttonLabel: "Button text", name: "Name", role: "Role", value: "Number", label: "Label", quote: "Quote", email: "Email", phone: "Phone", address: "Address", hours: "Opening hours", caption: "Caption", video: "Video link (YouTube, Vimeo or a video file)", end: "Ends on", columns: "Columns", image: "Image" };
-const LONG = new Set(["headline", "title", "body", "text", "a", "quote", "subheadline", "address"]);
-const ICONS = ["truck", "shield", "heart", "star", "refresh", "leaf", "gift", "clock"];
+const NAMES: Record<string, string> = { headline: "Headline", subheadline: "Text under headline", eyebrow: "Small line above", ctaLabel: "Button text", ctaHref: "Button link", title: "Title", subtitle: "Text under title", body: "Text", text: "Text", limit: "How many products", collection: "Only this collection", product: "Product name (empty shows the newest)", q: "Question", a: "Answer", buttonLabel: "Button text", name: "Name", role: "Role", value: "Number", label: "Label", quote: "Quote", email: "Email", phone: "Phone", address: "Address", hours: "Opening hours", caption: "Caption", video: "Video link (YouTube, Vimeo or a video file)", end: "Ends on", columns: "Columns", image: "Image", ctaLabel2: "Second button text", price: "Price", note: "Beside the price", list: "What is included, one per line", best: "Recommend this one", rows: "Rows, one per line, with | between cells", before: "First picture", after: "Second picture", beforeLabel: "Name of the first picture", afterLabel: "Name of the second picture", date: "When", sort: "Order", hideSoldOut: "Hide sold out products" };
+const LONG = new Set(["headline", "title", "body", "text", "a", "quote", "subheadline", "address", "list", "rows", "hours"]);
 
 // Edits any piece of section content by its kind.
 export type PageRef = { slug: string; title: string };
 export function Value({ k, v, set, slug, pages }: { k: string; v: any; set: (v: any) => void; slug: string; pages: PageRef[] }) {
   const label = NAMES[k] ?? k;
-  if (k === "ctaHref") return <Field label="Button goes to"><LinkPick value={v} set={set} pages={pages} /></Field>;
-  if (k === "image") return <ImageField label={label} value={v} onChange={set} slug={slug} />;
+  if (k === "ctaHref" || k === "ctaHref2") return <Field label={k === "ctaHref" ? "Button goes to" : "Second button goes to"}><LinkPick value={v} set={set} pages={pages} /></Field>;
+  if (typeof v === "boolean") return <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-[13px]">{label}<Switch size="small" checked={v} onCheckedChange={set} /></label>;
+  if (k === "sort") return <Field label={label}><Pick value={v} options={[["new", "Newest first"], ["price-asc", "Cheapest first"], ["price-desc", "Most expensive first"], ["name", "By name"]]} onChange={set} /></Field>;
+  if (k === "image" || k === "before" || k === "after") return <ImageField label={label} value={v} onChange={set} slug={slug} />;
   if (k === "video") return <Field label={label}><LinkInput value={v} set={set} /></Field>;
   if (k === "end") return <Field label={label}><Input type="datetime-local" value={v} onChange={(e) => set(e.target.value)} /></Field>;
   if (k === "size") return <Field label="Height"><Pick value={v} options={[["s", "Small"], ["m", "Medium"], ["l", "Large"]]} onChange={set} /></Field>;
-  if (k === "icon") return <Field label="Icon"><Pick value={v} options={ICONS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} onChange={set} /></Field>;
+  if (k === "icon") return (
+    <Field label="Icon">
+      <div role="group" aria-label="Icon" className="grid grid-cols-[repeat(auto-fill,minmax(32px,1fr))] gap-1">
+        {ICON_NAMES.map((i) => <button key={i} type="button" title={i} aria-label={i} aria-pressed={v === i} onClick={() => set(i)} className={`flex h-8 items-center justify-center rounded border [&_svg]:h-4 [&_svg]:w-4 ${v === i ? "border-ui-border-interactive bg-ui-bg-highlight text-ui-fg-interactive" : "border-ui-border-base text-ui-fg-subtle hover:bg-ui-bg-base-hover"}`}><ShopIcon name={i} /></button>)}
+      </div>
+    </Field>
+  );
   if (k === "style") return <Field label="Picture style (when there is no image)"><Pick value={v} options={[["gradient", "Gradient"], ["pattern", "Pattern"], ["solid", "Plain"]]} onChange={set} /></Field>;
   if (k === "columns") return <Field label={label}><Pick value={String(v)} options={["2", "3", "4", "5"].map((n) => [n, n])} onChange={(x) => set(Number(x))} /></Field>;
   if (typeof v === "number") return <Field label={label}><Input size="small" type="number" value={v} onChange={(e) => set(Number(e.target.value))} /></Field>;
@@ -100,7 +115,7 @@ export function Value({ k, v, set, slug, pages }: { k: string; v: any; set: (v: 
 // A list inside a section (reviews, slides, questions): one line each, opened one at a time.
 function Items({ v, set, slug, pages }: { v: any[]; set: (v: any[]) => void; slug: string; pages: PageRef[] }) {
   const [open, setOpen] = useState(-1);
-  const name = (it: any, i: number) => String(it.title || it.headline || it.q || it.name || it.label || it.caption || it.quote || it.value || `Item ${i + 1}`);
+  const name = (it: any, i: number) => String(it.title || it.headline || it.q || it.name || it.label || it.caption || it.quote || it.value || it.text || it.product || it.date || `Item ${i + 1}`);
   return (
     <div className="flex flex-col gap-2">
       <div className="divide-y divide-ui-border-base rounded-md border border-ui-border-base">
@@ -116,7 +131,7 @@ function Items({ v, set, slug, pages }: { v: any[]; set: (v: any[]) => void; slu
           </div>
         ))}
       </div>
-      {v.length < 8 && <Button size="small" variant="secondary" className="w-full" onClick={() => { set([...v, Object.fromEntries(Object.entries(v[0] ?? {}).map(([a, b]) => [a, a === "icon" ? "star" : typeof b === "number" ? 0 : ""]))]); setOpen(v.length); }}>Add another</Button>}
+      {v.length < 8 && <Button size="small" variant="secondary" className="w-full" onClick={() => { set([...v, Object.fromEntries(Object.entries(v[0] ?? {}).map(([a, b]) => [a, a === "icon" ? "star" : typeof b === "number" ? 0 : typeof b === "boolean" ? false : a.startsWith("ctaHref") ? "/products" : ""]))]); setOpen(v.length); }}>Add another</Button>}
     </div>
   );
 }

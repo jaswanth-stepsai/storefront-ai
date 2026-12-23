@@ -5,10 +5,10 @@ import { newId, q, q1 } from "./db";
 import { slugify } from "./stores";
 import { runWithTenant } from "../tenancy/context";
 import type { Account } from "./auth";
-import { editStore, generateStore, type Generated } from "../generation/generate";
+import { editStore, generateStore, writePage, writeSection, type Generated, type Wishes } from "../generation/generate";
 import { newSession } from "../generation/llm";
-import { applyPreset, normalizeSpec, shuffle, type ProductInput, type Spec } from "../generation/spec";
-import { PRESETS, pick } from "../generation/catalog";
+import { applyPreset, applyTemplate, normalizeSpec, shuffle, type ProductInput, type Spec } from "../generation/spec";
+import { PRESETS, pick, templateById } from "../generation/catalog";
 
 const PUBLIC_URL = () => process.env.PUBLIC_API_URL || "http://localhost:9000";
 export class UserError extends Error { constructor(m: string, public status = 400) { super(m); } }
@@ -122,9 +122,9 @@ async function uniqueSlug(name: string) {
 }
 const friendlyAi = (e: unknown) => new UserError((e as Error).message.startsWith("The AI") ? (e as Error).message : "The AI service isn't available right now. Please try again.", 502);
 
-export async function sampleSpec(name: string): Promise<Generated> {
+export async function sampleSpec(name: string, wishes: Wishes = {}): Promise<Generated> {
   const spec = normalizeSpec({
-    name, tagline: "Made with care",
+    name, site: { lang: wishes.language }, tagline: "Made with care",
     nav: [{ label: "Shop", href: "/products" }, { label: "Collections", href: "/collections" }, { label: "Search", href: "/search" }],
     sections: [
       { type: "hero", headline: name, subheadline: "Welcome to our store.", ctaLabel: "Shop now" },
@@ -133,16 +133,18 @@ export async function sampleSpec(name: string): Promise<Generated> {
       { type: "newsletter", title: "Stay in the loop", text: "News and offers, no spam.", buttonLabel: "Subscribe" },
     ],
   });
-  return { message: "Your storefront is ready.", spec: shuffle(applyPreset(spec, pick(PRESETS).id), "all"), products: [], collections: [] };
+  const styled = templateById(wishes.template) ? applyTemplate(spec, wishes.template!) : shuffle(applyPreset(spec, wishes.preset ?? pick(PRESETS).id), "all");
+  // a style chosen next to a template replaces only the template's colors, fonts and shape
+  return { message: "Your storefront is ready.", spec: wishes.template && wishes.preset ? applyPreset(styled, wishes.preset) : styled, products: [], collections: [] };
 }
 
-export async function createStorefront(scope: MedusaContainer, account: Account, o: { name?: string; brief?: string; store?: string; sales_channel_id?: string; sample?: boolean }) {
+export async function createStorefront(scope: MedusaContainer, account: Account, o: { name?: string; brief?: string; store?: string; sales_channel_id?: string; sample?: boolean } & Wishes) {
   const brief = (o.brief || "").trim();
   if (!brief && !o.name?.trim()) throw new UserError("Describe your business or give the storefront a name.");
   if (o.store && !(await storeFor(account, o.store))) throw new UserError("You don't have access to that store.", 404);
   let gen: Generated;
-  if (brief && !o.sample) { try { gen = await generateStore(brief); } catch (e) { throw friendlyAi(e); } }
-  else gen = await sampleSpec(o.name!.trim());
+  if (brief && !o.sample) { try { gen = await generateStore(brief, o); } catch (e) { throw friendlyAi(e); } }
+  else gen = await sampleSpec(o.name?.trim() || "My store", o);
   const id = newId("sf");
   const slug = await uniqueSlug(o.name?.trim() || gen.spec.name);
   const name = o.name?.trim() || gen.spec.name;
@@ -171,4 +173,33 @@ export async function chat(scope: MedusaContainer, account: Account, f: any, mes
     }
   }
   return gen.message;
+}
+
+// AI on one part of the design. Returns what to open next in the editor.
+export async function write(f: any, o: { section?: string; page?: string; kind?: string; request: string }) {
+  const spec = workingSpec(f);
+  // where the section lives: a content page, or the home page
+  const page = o.page ? spec.pages.find((p) => p.slug === o.page) : undefined;
+  if (o.page && !page) throw new UserError("That page doesn't exist anymore.", 404);
+  const list = page ? page.sections : spec.sections;
+  try {
+    if (o.kind === "page") {
+      const { message, page: made } = await writePage(spec, o.request);
+      let slug = made.slug;
+      for (let i = 2; spec.pages.some((p) => p.slug === slug); i++) slug = `${made.slug.slice(0, 36)}-${i}`;
+      const next = normalizeSpec({ ...spec, pages: [...spec.pages, { ...made, slug }] }, spec);
+      await saveDraft(f.id, next, `New page: ${made.title}`);
+      return { message, page: slug };
+    }
+    const at = list.findIndex((s) => s.id === o.section);
+    if (o.section && at < 0) throw new UserError("That section doesn't exist anymore.", 404);
+    const { message, section } = await writeSection(spec, o.request, list[at]);
+    const taken = new Set([...spec.sections, ...spec.pages.flatMap((p) => p.sections)].map((s) => s.id));
+    let id = section.id;
+    if (at < 0) for (let i = 1; taken.has(id); i++) id = `a${i}`;
+    const nextList = at < 0 ? [...list, { ...section, id }] : list.map((s, i) => (i === at ? section : s));
+    const next = page ? { ...spec, pages: spec.pages.map((p) => (p === page ? { ...p, sections: nextList } : p)) } : { ...spec, sections: nextList };
+    await saveDraft(f.id, normalizeSpec(next, spec), o.request);
+    return { message, section: id };
+  } catch (e) { throw e instanceof UserError ? e : friendlyAi(e); }
 }

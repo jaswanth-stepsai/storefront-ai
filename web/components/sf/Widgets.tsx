@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+/* eslint-disable @next/next/no-img-element */
+import { useEffect, useId, useRef, useState } from "react";
 
 export function Slides({ count, children }: { count: number; children: React.ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
@@ -37,6 +38,44 @@ export function Countdown({ end }: { end: string }) {
   return (
     <div className="clock" role="timer">
       {[["Days", Math.floor(n / 86400)], ["Hours", Math.floor(n / 3600) % 24], ["Minutes", Math.floor(n / 60) % 60], ["Seconds", n % 60]].map(([l, v]) => <div key={l}><b>{String(v).padStart(2, "0")}</b><span>{l}</span></div>)}
+    </div>
+  );
+}
+
+export function TabBox({ items }: { items: { title: string; text: string; image: string }[] }) {
+  const [on, setOn] = useState(0);
+  const id = useId();
+  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const d = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const next = (on + d + items.length) % items.length;
+    setOn(next); (e.currentTarget.children[next] as HTMLElement).focus();
+  };
+  return (
+    <div className="tabs-box">
+      <div className="tabs-list" role="tablist" onKeyDown={keys}>
+        {items.map((t, i) => <button key={i} type="button" role="tab" id={`${id}t${i}`} aria-controls={`${id}p${i}`} aria-selected={on === i} tabIndex={on === i ? 0 : -1} onClick={() => setOn(i)}>{t.title}</button>)}
+      </div>
+      {items.map((t, i) => (
+        <div key={i} className="tabs-panel" role="tabpanel" id={`${id}p${i}`} aria-labelledby={`${id}t${i}`} hidden={on !== i}>
+          {t.image && <div className="tabs-media art"><img src={t.image} alt="" loading="lazy" /></div>}
+          <div className="prose">{t.text.split(/\n{2,}/).map((p, k) => <p key={k}>{p}</p>)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Two pictures on top of each other; a slider decides how much of the first one shows.
+export function Compare({ before, after, labels }: { before: string; after: string; labels: [string, string] }) {
+  const [at, setAt] = useState(50);
+  if (!before || !after) return <div className="media-empty">Add both pictures to compare them</div>;
+  return (
+    <div className="cmp" style={{ ["--at" as string]: `${at}%` }}>
+      <img src={after} alt={labels[1]} /><img className="cmp-top" src={before} alt={labels[0]} />
+      <span className="cmp-l">{labels[0]}</span><span className="cmp-r">{labels[1]}</span><i aria-hidden="true" />
+      <input type="range" min={0} max={100} value={at} aria-label={`${labels[0]} / ${labels[1]}`} onChange={(e) => setAt(Number(e.target.value))} />
     </div>
   );
 }

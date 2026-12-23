@@ -24,7 +24,9 @@ export function palette(t: Theme) {
   const text = contrast(rgb(t.text), rgb(bg)) >= 4.5 ? t.text : readableOn([rgb(bg)]);
   const visible = (c: string) => (contrast(rgb(c), rgb(bg)) >= 1.6 ? c : text); // a button must not vanish into the page
   const primary = visible(t.primary), accent = visible(t.accent);
-  return { bg, text, primary, accent, onPrimary: readableOn([rgb(primary)]), onAccent: readableOn([rgb(accent)]) };
+  // a tint the text cannot be read on is ignored
+  const surface = t.surface && contrast(rgb(text), rgb(t.surface)) >= 4.5 ? t.surface : "";
+  return { bg, text, primary, accent, surface, onPrimary: readableOn([rgb(primary)]), onAccent: readableOn([rgb(accent)]) };
 }
 
 const SYSTEM: Record<string, string> = {
@@ -35,7 +37,7 @@ const SYSTEM: Record<string, string> = {
 const family = (f: string) => SYSTEM[f] ?? `'${f}', ${SYSTEM.system}`;
 export function fontHref(t: Theme): string | null {
   const names = [...new Set([t.headingFont, t.bodyFont])].filter((f) => f && !SYSTEM[f]);
-  const one = (n: string) => `family=${n.replace(/ /g, "+")}${["Bebas Neue", "DM Serif Display"].includes(n) ? "" : ":wght@400;500;600;700"}`;
+  const one = (n: string) => `family=${n.replace(/ /g, "+")}${":wght@300;400;500;600;700;800"}`;
   return names.length ? `https://fonts.googleapis.com/css2?${names.map(one).join("&")}&display=swap` : null;
 }
 
@@ -47,6 +49,9 @@ const SHADOW: Record<string, string> = {
 const BORDER: Record<string, string> = { none: "0px", thin: "1px", medium: "2px", thick: "3px" };
 const DENSITY: Record<string, number> = { compact: 0.72, normal: 1, airy: 1.35 };
 const WIDTH: Record<string, string> = { narrow: "980px", normal: "1200px", wide: "1440px", full: "100%" };
+const WEIGHT: Record<string, string> = { light: "300", normal: "500", bold: "700", heavy: "800" };
+const LETTERS: Record<string, string> = { tight: "-.04em", normal: "-.015em", wide: ".06em" };
+const PICTURES: Record<string, string> = { natural: "none", mono: "grayscale(1) contrast(1.05)", warm: "sepia(.25) saturate(1.15)", vivid: "saturate(1.4) contrast(1.05)", soft: "saturate(.8) brightness(1.05)", faded: "contrast(.86) saturate(.75) brightness(1.06)" };
 const SIZE: Record<string, number> = { small: 0.82, normal: 1, large: 1.22, huge: 1.5 };
 
 // Global variables every component and micro style can use.
@@ -59,6 +64,8 @@ export function tokens(t: Theme): Record<string, string> {
     "--font": family(t.bodyFont), "--font-head": family(t.headingFont), "--radius": r, "--radius-card": rc,
     "--shadow": SHADOW[t.shadow] ?? SHADOW.soft, "--bw": BORDER[t.border] ?? "1px", "--space": String(DENSITY[t.density] ?? 1),
     "--container": WIDTH[t.width] ?? WIDTH.normal, "--hs": String(SIZE[t.size] ?? 1),
+    "--hw": WEIGHT[t.weight] ?? "700", "--hl": LETTERS[t.letters] ?? LETTERS.normal, "--hc": t.capitals === "all" ? "uppercase" : "none", "--pic": PICTURES[t.pictures] ?? "none",
+    ...(p.surface && { "--c-surface": p.surface }),
   };
 }
 

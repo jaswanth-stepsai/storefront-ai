@@ -7,6 +7,9 @@ import "./styles/lists.css";
 import "./styles/sections.css";
 import "./styles/pages.css";
 import "./styles/extras.css";
+import "./styles/blocks.css";
+import "./styles/more.css";
+import "./styles/options.css";
 import Link from "next/link";
 import Extras from "@/components/sf/Extras";
 import { loadStoreOrNull } from "@/lib/medusa";
@@ -42,7 +45,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const more = spec.site.announcementHref ? resolveHref(base, spec.site.announcementHref, collections, spec.pages) : null;
   const marquee = spec.layout.announcement === "marquee";
   return (
-    <div className="sf" data-btn={spec.layout.button} data-head={spec.layout.heading} data-cart={spec.layout.cart} style={tokens(spec.theme) as React.CSSProperties}>
+    <div className="sf" data-btn={spec.layout.button} data-head={spec.layout.heading} data-cart={spec.layout.cart}
+      data-tex={spec.theme.texture} data-motion={spec.theme.motion} data-surface={spec.theme.surface ? "" : undefined} data-o={Object.entries(spec.options).map(([k, v]) => `${k}-${v}`).join(" ") || undefined}
+      lang={spec.site.lang} dir={["ar", "he"].includes(spec.site.lang) ? "rtl" : undefined} style={tokens(spec.theme) as React.CSSProperties}>
       {font && <link rel="stylesheet" href={font} />}
       {css && <style dangerouslySetInnerHTML={{ __html: css }} />}
       {spec.announcement && <div className="an" data-v={spec.layout.announcement}><span>{more ? <Link href={more}>{spec.announcement}</Link> : spec.announcement}</span>{marquee && <span aria-hidden="true">{spec.announcement}</span>}</div>}

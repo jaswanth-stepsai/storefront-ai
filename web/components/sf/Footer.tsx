@@ -8,13 +8,14 @@ import { Logo } from "./Header";
 export default function Footer({ slug, spec, collections }: { slug: string; spec: Spec; collections: Collection[] }) {
   const base = `/s/${slug}`;
   const variant = spec.layout.footer;
+  const tone = spec.options.footerTone ?? (variant === "inverse" ? "inverse" : "surface");
   // With no columns written, the footer lists the shop and whatever pages exist.
   const columns = spec.footer.columns.length ? spec.footer.columns : [
     { title: "Shop", links: [{ label: "All products", href: "/products" }, { label: "Collections", href: "/collections" }, { label: "Search", href: "/search" }] },
     ...(spec.pages.length ? [{ title: "Information", links: spec.pages.map((p) => ({ label: p.title, href: `/pages/${p.slug}` })) }] : []),
   ];
   return (
-    <footer className="ft" data-c="footer" data-v={variant} data-tone={variant === "inverse" ? "inverse" : "surface"}>
+    <footer className="ft" data-c="footer" data-v={variant} data-tone={tone}>
       <div className="sf-wrap ft-in">
         <div className="ft-brand">
           <div className="ft-logo" data-p="logo"><Logo name={spec.name} brand={spec.brand} /></div>

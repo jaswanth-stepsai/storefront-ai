@@ -7,7 +7,7 @@ import { ContactForm, NewsletterForm } from "./Forms";
 import { ProductList } from "./ProductList";
 import AddToCart from "./AddToCart";
 import { money } from "./format";
-import { Countdown, Slides, VideoBox } from "./Widgets";
+import { Compare, Countdown, Slides, TabBox, VideoBox } from "./Widgets";
 
 export type Ctx = { slug: string; base: string; products: Product[]; collections: Collection[]; spec: Spec };
 
@@ -29,6 +29,8 @@ export function Heading({ title, text, more }: { title?: string; text?: string; 
     </div>
   );
 }
+
+const lines = (t: unknown) => String(t ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 // Every list of things (reviews, highlights, photos ...) shares one set of layouts.
 function Items({ variant, children }: { variant: string; children: React.ReactNode[] }) {
@@ -58,7 +60,9 @@ function HeroMedia({ s, ctx }: { s: Section; ctx: Ctx }) {
 export function RenderSection({ s, ctx }: { s: Section; ctx: Ctx }) {
   const onMedia = s.type === "hero" && ["overlay", "bleed", "corner"].includes(s.variant);
   return (
-    <section id={`s-${s.id}`} className={`sx sx-${s.type}`} data-v={s.variant} data-tone={s.tone} data-pic={ctx.spec.styles[`section:${s.id}`]?.base?.["background-image"] ? "" : undefined} data-show={s.show} data-anim={s.anim}>
+    <section id={`s-${s.id}`} className={`sx sx-${s.type}`} data-v={s.variant} data-tone={s.tone} data-pic={ctx.spec.styles[`section:${s.id}`]?.base?.["background-image"] ? "" : undefined} data-show={s.show} data-anim={s.anim}
+      data-pad={s.pad} data-wide={s.wide} data-align={s.align} data-height={s.height} data-edge={s.edge} data-texture={s.texture}>
+      {s.anchor && <span id={s.anchor} className="sx-anchor" />}
       <Body s={s} ctx={ctx} onMedia={onMedia} />
     </section>
   );
@@ -72,17 +76,18 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
       return (
         <div className="sf-wrap hero">
           <HeroMedia s={s} ctx={ctx} />
-          <div className="hero-copy" {...(onMedia && { "data-tone": "media" })}>
+          <div className="hero-copy" {...(onMedia ? { "data-tone": "media" } : s.variant === "panel" && { "data-tone": "primary" })}>
             {s.eyebrow && <span className="eyebrow" data-p="eyebrow">{s.eyebrow}</span>}
             <h1 data-p="title">{s.headline}</h1>
             {s.subheadline && <p className="lead" data-p="text">{s.subheadline}</p>}
-            <Cta label={s.ctaLabel} href={s.ctaHref} ctx={ctx} />
+            <div className="hero-cta"><Cta label={s.ctaLabel} href={s.ctaHref} ctx={ctx} /><Cta label={s.ctaLabel2} href={s.ctaHref2} ctx={ctx} ghost /></div>
           </div>
         </div>
       );
     case "products": {
       const col = s.collection ? ctx.collections.find((c) => c.title.toLowerCase() === s.collection.toLowerCase()) : null;
-      const list = col ? ctx.products.filter((p) => p.collection?.id === col.id) : ctx.products;
+      const by = (a: Product, b: Product) => s.sort === "price-asc" ? a.price - b.price : s.sort === "price-desc" ? b.price - a.price : s.sort === "name" ? a.title.localeCompare(b.title) : 0;
+      const list = ctx.products.filter((p) => (!col || p.collection?.id === col.id) && !(s.hideSoldOut && p.soldOut)).sort(by);
       return (
         <div className="sf-wrap">
           <Heading title={s.title} text={s.subtitle} more={{ href: col ? `${base}/collections/${col.handle}` : `${base}/products`, label: words.viewAll }} />
@@ -163,7 +168,7 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
       return (
         <div className="sf-wrap imagetext">
           <div className={`it-media art art-${s.style}`} data-p="media">{s.image && <Img src={s.image} />}</div>
-          <div className="copy">
+          <div className="copy" {...(s.variant === "panel" && { "data-tone": "primary" })}>
             <h2 data-p="title">{s.title}</h2>
             <p data-p="text">{s.body}</p>
             <Cta label={s.ctaLabel} href={s.ctaHref} ctx={ctx} ghost />
@@ -256,6 +261,124 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
           <Cta label={s.ctaLabel} href={s.ctaHref} ctx={ctx} />
         </div>
       );
+    case "steps":
+      return (
+        <div className="sf-wrap">
+          <Heading title={s.title} text={s.subtitle} />
+          <Items variant={s.variant}>{s.items.map((i: any, k: number) => <div className="it-item feature step" key={k}><div className="step-top"><b>{k + 1}</b><Icon name={i.icon} /></div><h3>{i.title}</h3><p>{i.text}</p></div>)}</Items>
+        </div>
+      );
+    case "timeline":
+      return (
+        <div className="sf-wrap timeline">
+          <Heading title={s.title} text={s.subtitle} />
+          <ol className="tl">{s.items.map((i: any, k: number) => <li key={k}><time>{i.date}</time><div><h3>{i.title}</h3>{i.text && <p>{i.text}</p>}</div></li>)}</ol>
+        </div>
+      );
+    case "team":
+      return (
+        <div className="sf-wrap">
+          <Heading title={s.title} text={s.subtitle} />
+          <Items variant={s.variant}>{s.items.map((i: any, k: number) => <div className="it-item person" key={k}><div className="person-pic art art-solid">{i.image ? <Img src={i.image} alt={i.name} /> : <span aria-hidden="true">{String(i.name).slice(0, 1)}</span>}</div><h3>{i.name}</h3><span className="muted">{i.role}</span>{i.text && <p>{i.text}</p>}</div>)}</Items>
+        </div>
+      );
+    case "pricing":
+      return (
+        <div className="sf-wrap">
+          <Heading title={s.title} text={s.subtitle} />
+          <div className="plans">
+            {s.items.map((i: any, k: number) => (
+              <div className="plan" key={k} data-best={i.best || undefined} {...(i.best && s.variant === "color" && { "data-tone": "primary" })}>
+                <h3>{i.name}</h3>
+                <div className="plan-price"><b>{i.price}</b>{i.note && <span className="muted"> {i.note}</span>}</div>
+                <ul>{lines(i.list).map((l, n) => <li key={n}>{l}</li>)}</ul>
+                <Cta label={i.ctaLabel} href={i.ctaHref} ctx={ctx} ghost={!i.best} />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case "table": {
+      const [head = [], ...rows] = lines(s.rows).map((l) => l.split("|").map((c) => c.trim()));
+      const cell = (c = "") => (/^yes$/i.test(c) ? <span className="yes" role="img" aria-label="Yes">✓</span> : /^no$/i.test(c) ? <span className="muted" role="img" aria-label="No">–</span> : c);
+      return (
+        <div className="sf-wrap tablesec">
+          <Heading title={s.title} text={s.text} />
+          <div className="tbl" tabIndex={0} role="region" aria-label={s.title || "Table"}>
+            <table>
+              <thead><tr>{head.map((c, k) => <th key={k} scope="col">{c}</th>)}</tr></thead>
+              <tbody>{rows.map((r, k) => <tr key={k}>{head.map((_, n) => (n ? <td key={n}>{cell(r[n])}</td> : <th key={n} scope="row">{r[0]}</th>))}</tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+    case "tabs":
+      return <div className="sf-wrap tabsec"><Heading title={s.title} text={s.subtitle} /><TabBox items={s.items} /></div>;
+    case "beforeafter":
+      return (
+        <div className="sf-wrap media-sec">
+          <Heading title={s.title} text={s.text} />
+          <div className="media-frame" data-p="media"><Compare before={s.before} after={s.after} labels={[s.beforeLabel, s.afterLabel]} /></div>
+        </div>
+      );
+    case "ticker": {
+      const words = s.items.filter((i: any) => i.text); // phrases
+      // enough copies to fill a wide screen, twice, so the loop has no gap
+      const run = Array.from({ length: Math.ceil(12 / Math.max(1, words.length)) }, () => words).flat();
+      const row = (back: boolean) => <div className={`tick${back ? " tick-back" : ""}`} aria-hidden="true">{[...run, ...run].map((i: any, k: number) => <span key={k}>{i.text}</span>)}</div>;
+      return <div className="ticker"><span className="sr">{words.map((i: any) => i.text).join(", ")}</span>{row(false)}{s.variant === "double" && row(true)}</div>;
+    }
+    case "quote":
+      return (
+        <div className="sf-wrap">
+          <figure className="bigquote" {...(s.variant === "color" && { "data-tone": "primary" })}>
+            {s.variant === "picture" && <div className="art art-gradient" data-p="media">{s.image && <Img src={s.image} />}</div>}
+            <div><blockquote data-p="title">{s.text}</blockquote>{(s.name || s.role) && <figcaption data-p="text"><b>{s.name}</b> <span className="muted">{s.role}</span></figcaption>}</div>
+          </figure>
+        </div>
+      );
+    case "lookbook": {
+      const named = s.items.flatMap((i: any) => ctx.products.find((p) => i.product && p.title.toLowerCase() === i.product.toLowerCase()) ?? []) as Product[];
+      const list = [...new Map([...named, ...ctx.products].map((p) => [p.id, p])).values()].slice(0, s.items.length);
+      return (
+        <div className="sf-wrap look">
+          <div className="look-media art art-gradient" data-p="media">{s.image && <Img src={s.image} />}</div>
+          <div className="look-side" {...(s.variant === "panel" && { "data-tone": "primary" })}>
+            <Heading title={s.title} text={s.text} />
+            <div className="look-list">{list.map((p) => <Link key={p.id} href={`${base}/p/${p.handle}`}>{p.thumbnail && <Img src={p.thumbnail} />}<span><b>{p.title}</b><span className="muted">{p.variants.length > 1 ? "From " : ""}{money(p.price)}</span></span></Link>)}</div>
+          </div>
+        </div>
+      );
+    }
+    case "promos":
+      return (
+        <div className="sf-wrap">
+          <Heading title={s.title} text={s.subtitle} />
+          <Items variant={s.variant}>
+            {s.items.map((i: any, k: number) => (
+              <Link key={k} href={resolveHref(base, i.ctaHref || "/products", ctx.collections, spec.pages) ?? base} className={`it-item col-card promo art art-${["gradient", "pattern", "solid"][k % 3]}`}>
+                {i.image && <Img src={i.image} />}
+                <div className="promo-copy" data-tone="media"><h3>{i.title}</h3>{i.text && <p>{i.text}</p>}{i.ctaLabel && <b>{i.ctaLabel} →</b>}</div>
+              </Link>
+            ))}
+          </Items>
+        </div>
+      );
+    case "locations":
+      return (
+        <div className="sf-wrap">
+          <Heading title={s.title} text={s.subtitle} />
+          <Items variant={s.variant}>
+            {s.items.map((i: any, k: number) => (
+              <address className="it-item place" key={k}>
+                <h3>{i.name}</h3>{i.address && <p>{i.address}</p>}{i.hours && <p className="muted">{i.hours}</p>}{i.phone && <p><a href={`tel:${i.phone.replace(/[^+\d]/g, "")}`}>{i.phone}</a></p>}
+                {i.address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.address)}`} target="_blank" rel="noreferrer">{words.directions}</a>}
+              </address>
+            ))}
+          </Items>
+        </div>
+      );
     case "divider":
       return <div className="sf-wrap divider" data-size={s.size} role="separator" />;
     default:
@@ -264,5 +387,8 @@ function Body({ s, ctx, onMedia }: { s: Section; ctx: Ctx; onMedia: boolean }) {
 }
 
 export function Sections({ list, ctx }: { list: Section[]; ctx: Ctx }) {
-  return <>{list.filter((s) => !s.hidden).map((s) => <RenderSection key={s.id} s={s} ctx={ctx} />)}</>;
+  const today = new Date().toISOString().slice(0, 10);
+  // the preview shows planned sections too, so they can be prepared
+  const now = (s: Section) => ctx.slug.includes("~") || ((!s.from || s.from <= today) && (!s.until || s.until >= today));
+  return <>{list.filter((s) => !s.hidden && now(s)).map((s) => <RenderSection key={s.id} s={s} ctx={ctx} />)}</>;
 }
